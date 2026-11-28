@@ -1,4 +1,4 @@
--- ULTRAKILL // F3X ANTI-GRIEF SUBSYSTEM (SmileOS 2.0 — SENTINEL ULTRA)
+-- ULTRAKILL // F3X ANTI-GRIEF SUBSYSTEM (SmileOS 2.0 — SENTINEL ULTRA MAX)
 -- Module for loader.lua (also supports standalone execution)
 
 local Players = game:GetService("Players")
@@ -6,6 +6,10 @@ local CoreGui = game:GetService("CoreGui")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TextChatService = game:GetService("TextChatService")
 
 local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
@@ -89,6 +93,17 @@ local EXTRA_DECOR_CLASSES = {
 	Shirt = true,
 	Pants = true,
 	ShirtGraphic = true,
+}
+
+local LIGHTING_EFFECT_CLASSES = {
+	BlurEffect = true,
+	ColorCorrectionEffect = true,
+	BloomEffect = true,
+	SunRaysEffect = true,
+	DepthOfFieldEffect = true,
+	Atmosphere = true,
+	Sky = true,
+	Clouds = true,
 }
 
 local FOREIGN_UK_ALLOWED_CHILD_CLASSES = {
@@ -176,6 +191,18 @@ local CRITICAL_JOINT_NAMES = {
 	["Right Hip"] = true,
 }
 
+local STANDARD_CHAR_SOUND_NAMES = {
+	Running = true,
+	Jumping = true,
+	Landing = true,
+	Climbing = true,
+	FreeFalling = true,
+	GettingUp = true,
+	Swimming = true,
+	Splash = true,
+	Died = true,
+}
+
 local TRACKED_PART_PROPS = {
 	CFrame = true,
 	Size = true,
@@ -186,6 +213,110 @@ local TRACKED_PART_PROPS = {
 	Material = true,
 	Reflectance = true,
 	Locked = true,
+}
+
+local LIGHTING_TRACKED_PROPS = {
+	"Ambient",
+	"OutdoorAmbient",
+	"Brightness",
+	"ClockTime",
+	"ColorShift_Top",
+	"ColorShift_Bottom",
+	"ExposureCompensation",
+	"FogColor",
+	"FogEnd",
+	"FogStart",
+	"GlobalShadows",
+	"ShadowSoftness",
+}
+
+local HUMANOID_SCALE_NAMES = {
+	BodyHeightScale = true,
+	BodyWidthScale = true,
+	BodyDepthScale = true,
+	HeadScale = true,
+	BodyProportionScale = true,
+	BodyTypeScale = true,
+}
+
+-- ============================================================================
+-- HD ADMIN COMMAND SIGNATURES & UNDO MAP
+-- ============================================================================
+local HD_LIGHTING_GRIEF_CMDS = {
+	fog = "unfog",
+	fogend = "unfog",
+	fogstart = "unfog",
+	fogcolor = "unfog",
+	blur = "unblur",
+	blind = "unblind",
+	disco = "undisco",
+	strobe = "undisco",
+	time = "fixlighting",
+	settime = "fixlighting",
+	night = "day",
+	ambient = "unambient",
+	outdoorambient = "unambient",
+	brightness = "fixlighting",
+	colorcorrection = "fixlighting",
+	tint = "fixlighting",
+}
+
+local HD_AUDIO_GRIEF_CMDS = {
+	music = "unsound",
+	sound = "unsound",
+	playsound = "unsound",
+	song = "unsound",
+	audio = "unsound",
+	earrape = "unsound",
+	volume = "unsound",
+	pitch = "unsound",
+}
+
+local HD_CHAR_GRIEF_CMDS = {
+	jail = "unjail",
+	cage = "unjail",
+	freeze = "unfreeze",
+	ice = "unfreeze",
+	punish = "unpunish",
+	loopkill = "unloopkill",
+	loopexplode = "unloopkill",
+	loopfling = "unloopfling",
+	size = "unsize",
+	resize = "unsize",
+	bighead = "unsize",
+	tiny = "unsize",
+	giant = "unsize",
+	dwarf = "unsize",
+	fat = "unsize",
+	thin = "unsize",
+	spin = "unspin",
+	stun = "unstun",
+	sit = "unsit",
+	ragdoll = "unragdoll",
+	control = "uncontrol",
+	kill = "re",
+	explode = "re",
+	fling = "re",
+	invisible = "visible",
+	invis = "visible",
+	speed = "speed",
+	ws = "speed",
+	walkspeed = "speed",
+	jp = "jumppower",
+	jumppower = "jumppower",
+}
+
+local HD_ADMIN_GUI_BLOCK_NAMES = {
+	blind = true,
+	blindgui = true,
+	blur = true,
+	disco = true,
+	jumpscare = true,
+	scare = true,
+	flash = true,
+	flashbang = true,
+	alert = true,
+	countdown = true,
 }
 
 local function parseUKUserTag(name)
@@ -242,10 +373,6 @@ end
 
 local function colorDiffers(a, b)
 	return math.abs(a.R - b.R) > 0.008 or math.abs(a.G - b.G) > 0.008 or math.abs(a.B - b.B) > 0.008
-end
-
-local function vectorDiffers(a, b)
-	return (a - b).Magnitude > 0.03
 end
 
 local function getPartTypeName(part)
@@ -514,34 +641,43 @@ return function(ctx)
 	end
 
 	-- ========================================================================
-	-- SENTINEL ULTRA ENGINE CONFIG & STATE
+	-- SENTINEL ULTRA MAX ENGINE CONFIG & STATE
 	-- ========================================================================
 	local AG_CONFIG = {
-		BatchSize = 80,
-		MaxConcurrentInvokes = 10,
-		MaxConcurrentBatches = 4,
-		WorkerInterval = 0.08,
-		TamperSliceSize = 700,
-		TamperInterval = 0.04,
-		MaxDirectPartWatchers = 3500,
-		GiantSizeThreshold = 95,
-		FlashNeonSizeThreshold = 12,
-		TrapCheckRadius = 18,
+		BatchSize = 140,
+		MaxConcurrentInvokes = 12,
+		MaxConcurrentBatches = 6,
+		WorkerInterval = 0.05,
+		TamperSliceSize = 850,
+		TamperInterval = 0.035,
+		MaxDirectPartWatchers = 4000,
+		MaxForeignWatchers = 1500,
+		GiantSizeThreshold = 85,
+		GiantMeshScaleThreshold = 28,
+		FlashNeonSizeThreshold = 10,
+		TrapCheckRadius = 20,
 		FloodRateWindow = 1.0,
-		FloodRateThreshold = 7,
+		FloodRateThreshold = 6,
+		SustainedFloodWindow = 3.0,
+		SustainedFloodThreshold = 15,
+		EffectFloodWindow = 1.0,
+		EffectFloodThreshold = 5,
 		VoidThresholdY = -120,
-		FlingVelocityThreshold = 170,
+		FlingVelocityThreshold = 165,
 		ClearRadius = 45,
-		MaxLogEntries = 80,
-		AutoCounterThreshold = 14,
-		AutoCounterCooldown = 15,
+		MaxLogEntries = 100,
+		AutoCounterThreshold = 10,
+		AutoCounterCooldown = 12,
 		AutoSnapshotOnInit = true,
 		ForeignUKMaxSize = 18,
 		ForeignUKMaxBeamLength = 250,
 		ForeignUKMaxPartsPerPlayer = 260,
-		ForeignUKVerifyGrace = 2.5,
+		ForeignUKVerifyGrace = 2.0,
 		ForeignUKBuildGrace = 6.0,
 		ForeignUKMaxGraceQueue = 320,
+		HDAdminPrefix = ";",
+		HDAdminUndoCooldown = 2.5,
+		HDAdminChatCooldown = 1.1,
 	}
 
 	local FILTER_MODES = { "Effects Only", "Smart Threats", "Strict Lockdown" }
@@ -554,9 +690,13 @@ return function(ctx)
 		whitelist = { [LocalPlayer.UserId] = true },
 		blacklist = {},
 		threatScores = {},
+		threatVectors = {}, -- [uid] = { F3X = n, DECAL = n, FX = n, MESH = n, ADMIN = n, FLING = n, MAP = n }
 		lastCounterTime = {},
-		liveGuard = false,
+		liveGuard = true,
 		autoClean = true,
+		decalEffectShield = true,
+		hdAdminShield = true,
+		hdAdminChatUndo = true,
 		localQuarantine = true,
 		trustOtherUKRigs = true,
 		filterModeIndex = 2,
@@ -565,11 +705,12 @@ return function(ctx)
 		charShield = true,
 		autoLockSelf = true,
 		autoLockAfterRestore = true,
-		autoEquipF3X = false,
+		autoEquipF3X = true,
 		autoCounter = false,
 		isBusy = false,
 		threatsBlocked = 0,
 		restoresPerformed = 0,
+		adminBlocked = 0,
 		scanCursor = 1,
 		lastSafeCFrame = nil,
 		f3xRequestedThisLife = false,
@@ -585,21 +726,39 @@ return function(ctx)
 		charRootSet = {},
 		scriptManagedParts = setmetatable({}, { __mode = "k" }),
 		protectedRigInstances = setmetatable({}, { __mode = "k" }),
+		quarantinedOriginalProps = setmetatable({}, { __mode = "k" }),
 		foreignUKPartsByUid = {},
 		foreignPartBirthTime = setmetatable({}, { __mode = "k" }),
 		gracePendingCount = 0,
 		cagedPartsByUserId = {},
 		recentForeignBuffer = {},
+		recentEffectBuffer = {},
+		recentF3XEquipEvents = {}, -- { uid, t }
 		tamperHits = setmetatable({}, { __mode = "k" }),
 		partWatchConns = {},
+		foreignWatchConns = setmetatable({}, { __mode = "k" }),
 		charWatchConns = {},
 		charPartBaselineSizes = {},
+		charBaseSpeed = 16,
+		charBaseJumpPower = 50,
+		charBaseJumpHeight = 7.2,
+		charBaseHipHeight = 0,
+		charBaseScales = {},
 		pendingRemove = {},
 		pendingDeleted = {},
 		pendingTampered = {},
 		pendingCharUndo = {},
 		agLogs = {},
 		lastFlingSweep = 0,
+		lightingBaseline = nil,
+		lightingBaselineChildren = {},
+		gravityBaseline = workspace.Gravity,
+		hdUndoCooldowns = {},
+		hdUndoQueue = {},
+		hdLastChatSent = 0,
+		hdRequestCommandRemote = nil,
+		hdDetectedPrefix = nil,
+		hdAdminRecentCmds = {}, -- { plr, cmd, t }
 	}
 
 	local UI = {}
@@ -804,6 +963,7 @@ return function(ctx)
 	end
 
 	local function isWhitelistedPlayerNearby(pos, radius)
+		if not pos then return false end
 		local r = radius or 26
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer and agState.whitelist[plr.UserId] and plr.Character then
@@ -817,6 +977,7 @@ return function(ctx)
 	end
 
 	local function isBlacklistedPlayerNearby(pos, radius)
+		if not pos then return false, nil end
 		local r = radius or 45
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer and agState.blacklist[plr.UserId] and plr.Character then
@@ -830,7 +991,7 @@ return function(ctx)
 	end
 
 	-- ========================================================================
-	-- F3X TOOL RESOLUTION & PARALLEL SYNCAPI HELPERS
+	-- F3X TOOL RESOLUTION & PARALLEL SYNCAPI HELPERS (EQUIP-SAFE)
 	-- ========================================================================
 	local function playerHasF3X(plr)
 		if not plr then return false, false, nil end
@@ -841,6 +1002,10 @@ return function(ctx)
 		local epPack, toolPack = findF3XInContainer(plr:FindFirstChild("Backpack"), false)
 		if epPack then
 			return true, false, toolPack
+		end
+		local epGui, toolGui = findF3XInContainer(plr:FindFirstChild("PlayerGui"), false)
+		if epGui then
+			return true, false, toolGui
 		end
 		return false, false, nil
 	end
@@ -875,6 +1040,9 @@ return function(ctx)
 			agState.f3xRequestedThisLife = true
 			pcall(function()
 				Players:Chat(":f3x")
+			end)
+			pcall(function()
+				Players:Chat(";btools me")
 			end)
 		end
 
@@ -936,10 +1104,12 @@ return function(ctx)
 		local allOk = true
 		runParallel(#chunks, AG_CONFIG.MaxConcurrentBatches, function(idx)
 			if not agAlive then return end
-			local ok = pcall(function()
-				endpoint:InvokeServer(action, chunks[idx])
+			local ok, res = pcall(function()
+				return endpoint:InvokeServer(action, chunks[idx])
 			end)
-			if not ok then allOk = false end
+			if not ok or res == false then
+				allOk = false
+			end
 		end)
 		return allOk
 	end
@@ -999,13 +1169,38 @@ return function(ctx)
 	end
 
 	-- ========================================================================
-	-- QUARANTINE & THREAT ATTRIBUTION
+	-- LOCAL QUARANTINE & FORENSIC THREAT TRACKING
 	-- ========================================================================
 	local function quarantineInstanceLocally(inst)
 		if not agState.localQuarantine or not inst or not inst.Parent then return end
 		if isProtectedWorldSystem(inst) or isOwnRigPart(inst) or isOwnCoreCharacterHelper(inst) or Runtime.scriptManagedParts[inst] or isVerifiedForeignUKPart(inst) then return end
 
-		if inst:IsA("Sound") then
+		if inst:IsA("Decal") or inst:IsA("Texture") then
+			pcall(function()
+				if not Runtime.quarantinedOriginalProps[inst] then
+					Runtime.quarantinedOriginalProps[inst] = { Transparency = inst.Transparency }
+				end
+				inst.Transparency = 1
+			end)
+		elseif inst:IsA("SurfaceAppearance") then
+			-- SurfaceAppearance has read-only textures at runtime; if its parent is a foreign part, hide the host part locally
+			local host = inst.Parent
+			if host and host:IsA("BasePart") then
+				pcall(function()
+					host.LocalTransparencyModifier = 1
+				end)
+			end
+		elseif inst:IsA("SelectionBox") or inst:IsA("SelectionSphere") then
+			pcall(function()
+				inst.Visible = false
+				inst.Transparency = 1
+				inst.SurfaceTransparency = 1
+			end)
+		elseif inst:IsA("ForceField") then
+			pcall(function()
+				inst.Visible = false
+			end)
+		elseif inst:IsA("Sound") then
 			pcall(function()
 				inst.Volume = 0
 				inst.Playing = false
@@ -1018,10 +1213,18 @@ return function(ctx)
 			pcall(function()
 				inst.Enabled = false
 			end)
+			if inst:IsA("ParticleEmitter") then
+				pcall(function()
+					inst.Rate = 0
+					inst:Clear()
+				end)
+			end
 		elseif inst:IsA("Explosion") then
 			pcall(function()
 				inst.Visible = false
 				inst.BlastPressure = 0
+				inst.BlastRadius = 0
+				inst.DestroyJointRadiusPercent = 0
 			end)
 		elseif inst:IsA("Seat") or inst:IsA("VehicleSeat") then
 			pcall(function()
@@ -1036,24 +1239,86 @@ return function(ctx)
 				inst.AssemblyLinearVelocity = Vector3.zero
 				inst.AssemblyAngularVelocity = Vector3.zero
 			end)
+			-- Also neutralize any decals/effects already parented under this hostile part
+			for _, child in ipairs(inst:GetDescendants()) do
+				if SPAM_EFFECT_CLASSES[child.ClassName] or EXTRA_DECOR_CLASSES[child.ClassName] then
+					quarantineInstanceLocally(child)
+				end
+			end
 		elseif inst:IsA("DataModelMesh") then
 			pcall(function()
-				if math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) > 35 then
-					inst.Scale = Vector3.new(1, 1, 1)
+				if math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) > AG_CONFIG.GiantMeshScaleThreshold then
+					inst.Scale = Vector3.new(0.01, 0.01, 0.01)
+				end
+			end)
+		elseif LIGHTING_EFFECT_CLASSES[inst.ClassName] then
+			pcall(function()
+				if inst:IsA("PostEffect") then
+					inst.Enabled = false
+				elseif inst:IsA("Atmosphere") then
+					inst.Density = 0
+					inst.Haze = 0
+					inst.Glare = 0
 				end
 			end)
 		end
 	end
 
-	local function attributeThreat(pos, weight, reason)
+	local function recordThreatVector(uid, vectorTag, weight)
+		local v = agState.threatVectors[uid]
+		if not v then
+			v = {}
+			agState.threatVectors[uid] = v
+		end
+		local tag = vectorTag or "F3X"
+		v[tag] = (v[tag] or 0) + (weight or 1)
+	end
+
+	local function addPlayerThreat(suspect, weight, reason, vectorTag)
+		if not suspect or suspect == LocalPlayer then return end
+		local uid = suspect.UserId
+		if agState.whitelist[uid] then return end
+
+		local newScore = (agState.threatScores[uid] or 0) + (weight or 1)
+		agState.threatScores[uid] = newScore
+		recordThreatVector(uid, vectorTag or "F3X", weight or 1)
+
+		if agState.autoCounter and newScore >= AG_CONFIG.AutoCounterThreshold then
+			local now = os.clock()
+			local last = agState.lastCounterTime[uid] or 0
+			if now - last >= AG_CONFIG.AutoCounterCooldown then
+				agState.lastCounterTime[uid] = now
+				task.spawn(function()
+					withF3X(false, true, function(ep)
+						Engine.stripPlayerF3X(ep, suspect)
+						Engine.cagePlayer(ep, suspect)
+						if suspect.Character and suspect.Character:FindFirstChild("HumanoidRootPart") then
+							Engine.clearAroundPosition(ep, suspect.Character.HumanoidRootPart.Position, AG_CONFIG.ClearRadius)
+						end
+					end)
+					Engine.logEvent(("AUTO-COUNTER [%s] -> %s (T:%d)"):format(tostring(reason or "GRIEF"), suspect.Name, newScore), "COUNTER")
+					if agState.windowOpen and UI.refreshRadar then
+						task.defer(UI.refreshRadar)
+					end
+				end)
+			end
+		end
+	end
+
+	local function attributeThreat(pos, weight, reason, vectorTag)
+		local nonWLEquipped = {}
 		local nonWLHolders = {}
 		local bestPlr, bestDist = nil, math.huge
+		local bestEquippedPlr, bestEquippedDist = nil, math.huge
 
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr ~= LocalPlayer and not agState.whitelist[plr.UserId] then
 				local hasF3X, equipped = playerHasF3X(plr)
 				if hasF3X or agState.blacklist[plr.UserId] then
-					table.insert(nonWLHolders, { plr = plr, equipped = equipped })
+					table.insert(nonWLHolders, plr)
+					if equipped then
+						table.insert(nonWLEquipped, plr)
+					end
 					if pos and plr.Character then
 						local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
 						if hrp then
@@ -1062,6 +1327,10 @@ return function(ctx)
 								bestDist = d
 								bestPlr = plr
 							end
+							if equipped and d < bestEquippedDist then
+								bestEquippedDist = d
+								bestEquippedPlr = plr
+							end
 						end
 					end
 				end
@@ -1069,39 +1338,463 @@ return function(ctx)
 		end
 
 		local suspect = nil
-		if bestPlr and bestDist <= 90 then
+		if #nonWLEquipped == 1 then
+			suspect = nonWLEquipped[1]
+		elseif bestEquippedPlr and bestEquippedDist <= 140 then
+			suspect = bestEquippedPlr
+		elseif bestPlr and bestDist <= 105 then
 			suspect = bestPlr
 		elseif #nonWLHolders == 1 then
-			suspect = nonWLHolders[1].plr
+			suspect = nonWLHolders[1]
+		else
+			-- Check most recent F3X equip event in last 6 seconds
+			local now = os.clock()
+			for i = #Runtime.recentF3XEquipEvents, 1, -1 do
+				local ev = Runtime.recentF3XEquipEvents[i]
+				if now - ev.t <= 6.0 then
+					local p = Players:GetPlayerByUserId(ev.uid)
+					if p and not agState.whitelist[ev.uid] then
+						suspect = p
+						break
+					end
+				else
+					table.remove(Runtime.recentF3XEquipEvents, i)
+				end
+			end
 		end
 
 		if suspect then
-			local uid = suspect.UserId
-			local newScore = (agState.threatScores[uid] or 0) + (weight or 1)
-			agState.threatScores[uid] = newScore
+			addPlayerThreat(suspect, weight, reason, vectorTag or "F3X")
+		end
+	end
 
-			if agState.autoCounter and newScore >= AG_CONFIG.AutoCounterThreshold then
-				local now = os.clock()
-				local last = agState.lastCounterTime[uid] or 0
-				if now - last >= AG_CONFIG.AutoCounterCooldown then
-					agState.lastCounterTime[uid] = now
-					task.spawn(function()
-						withF3X(false, true, function(ep)
-							Engine.stripPlayerF3X(ep, suspect)
-							Engine.cagePlayer(ep, suspect)
-							if suspect.Character and suspect.Character:FindFirstChild("HumanoidRootPart") then
-								Engine.clearAroundPosition(ep, suspect.Character.HumanoidRootPart.Position, AG_CONFIG.ClearRadius)
-							end
+	-- ========================================================================
+	-- HD ADMIN SHIELD, REAL COMMAND TRACKING & UNDO DISPATCHER
+	-- ========================================================================
+	local function captureLightingBaseline()
+		local props = {}
+		for _, propName in ipairs(LIGHTING_TRACKED_PROPS) do
+			local ok, val = pcall(function()
+				return Lighting[propName]
+			end)
+			if ok then
+				props[propName] = val
+			end
+		end
+		Runtime.lightingBaseline = props
+		table.clear(Runtime.lightingBaselineChildren)
+		for _, child in ipairs(Lighting:GetChildren()) do
+			Runtime.lightingBaselineChildren[child] = true
+		end
+		Runtime.gravityBaseline = workspace.Gravity
+	end
+
+	local function restoreLightingLocally(silent)
+		if not agAlive or not Runtime.lightingBaseline then return 0 end
+		local fixed = 0
+		for propName, origVal in pairs(Runtime.lightingBaseline) do
+			pcall(function()
+				if Lighting[propName] ~= origVal then
+					Lighting[propName] = origVal
+					fixed += 1
+				end
+			end)
+		end
+		for _, child in ipairs(Lighting:GetChildren()) do
+			if not Runtime.lightingBaselineChildren[child] and LIGHTING_EFFECT_CLASSES[child.ClassName] then
+				quarantineInstanceLocally(child)
+				pcall(function()
+					child:Destroy()
+				end)
+				fixed += 1
+			elseif child:IsA("Sound") and not Runtime.lightingBaselineChildren[child] then
+				quarantineInstanceLocally(child)
+				fixed += 1
+			end
+		end
+		if workspace.Gravity ~= Runtime.gravityBaseline then
+			pcall(function()
+				workspace.Gravity = Runtime.gravityBaseline
+			end)
+			fixed += 1
+		end
+		if fixed > 0 and not silent then
+			agState.adminBlocked += 1
+			agState.threatsBlocked += 1
+			Engine.logEvent("Reverted Lighting/Atmosphere hijack (" .. fixed .. ")", "ADMIN")
+			if UI.updateTelemetry then UI.updateTelemetry() end
+		end
+		return fixed
+	end
+
+	local function findHDAdminCommandRemote()
+		if Runtime.hdRequestCommandRemote and Runtime.hdRequestCommandRemote.Parent then
+			return Runtime.hdRequestCommandRemote
+		end
+		local hdClient = ReplicatedStorage:FindFirstChild("HDAdminClient")
+		if hdClient then
+			local signals = hdClient:FindFirstChild("Signals")
+			if signals then
+				local req = signals:FindFirstChild("RequestCommand") or signals:FindFirstChild("RequestCommandSilent")
+				if req and (req:IsA("RemoteFunction") or req:IsA("RemoteEvent")) then
+					Runtime.hdRequestCommandRemote = req
+					return req
+				end
+			end
+			for _, desc in ipairs(hdClient:GetDescendants()) do
+				if (desc.Name == "RequestCommand" or desc.Name == "RequestCommandSilent") and (desc:IsA("RemoteFunction") or desc:IsA("RemoteEvent")) then
+					Runtime.hdRequestCommandRemote = desc
+					return desc
+				end
+			end
+		end
+		return nil
+	end
+
+	local function sendChatText(text)
+		local sent = false
+		pcall(function()
+			if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
+				local channels = TextChatService:FindFirstChild("TextChannels")
+				local general = channels and (channels:FindFirstChild("RBXGeneral") or channels:FindFirstChildOfClass("TextChannel"))
+				if general then
+					general:SendAsync(text)
+					sent = true
+				end
+			end
+		end)
+		if not sent then
+			pcall(function()
+				local chatEvents = ReplicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+				local say = chatEvents and chatEvents:FindFirstChild("SayMessageRequest")
+				if say and say:IsA("RemoteEvent") then
+					say:FireServer(text, "All")
+					sent = true
+				end
+			end)
+		end
+		if not sent then
+			pcall(function()
+				Players:Chat(text)
+				sent = true
+			end)
+		end
+		return sent
+	end
+
+	local function dispatchHDAdminUndo(undoWord, targetArg)
+		if not agAlive or not agState.hdAdminShield or not undoWord then return false end
+		local prefix = Runtime.hdDetectedPrefix or AG_CONFIG.HDAdminPrefix
+		local fullCmd = targetArg and (prefix .. undoWord .. " " .. targetArg) or (prefix .. undoWord)
+		local key = fullCmd:lower()
+		local now = os.clock()
+		local last = Runtime.hdUndoCooldowns[key] or 0
+		if now - last < AG_CONFIG.HDAdminUndoCooldown then
+			return false
+		end
+		Runtime.hdUndoCooldowns[key] = now
+
+		task.spawn(function()
+			local remote = findHDAdminCommandRemote()
+			local remoteHandled = false
+			if remote then
+				local ok, res = pcall(function()
+					if remote:IsA("RemoteFunction") then
+						return remote:InvokeServer(fullCmd)
+					else
+						remote:FireServer(fullCmd)
+						return true
+					end
+				end)
+				if ok and res ~= false then
+					remoteHandled = true
+					Engine.logEvent("HD Remote Undo -> " .. fullCmd, "ADMIN")
+				end
+			end
+
+			if not remoteHandled and agState.hdAdminChatUndo then
+				local waitNeeded = math.max(0, (Runtime.hdLastChatSent + AG_CONFIG.HDAdminChatCooldown) - os.clock())
+				if waitNeeded > 0 then
+					task.wait(waitNeeded)
+				end
+				if not agAlive then return end
+				Runtime.hdLastChatSent = os.clock()
+				if sendChatText(fullCmd) then
+					Engine.logEvent("HD Chat Undo -> " .. fullCmd, "ADMIN")
+				end
+			end
+		end)
+		return true
+	end
+
+	local function isTargetMeOrGlobal(targetToken)
+		if not targetToken or targetToken == "" then
+			return true
+		end
+		local t = targetToken:lower()
+		if t == "all" or t == "others" or t == "everyone" or t == "random" then
+			return true
+		end
+		local myName = LocalPlayer.Name:lower()
+		local myDisp = LocalPlayer.DisplayName:lower()
+		if myName:sub(1, #t) == t or myDisp:sub(1, #t) == t then
+			return true
+		end
+		return false
+	end
+
+	local function processHDAdminChatLine(speakerPlr, rawText)
+		if not agAlive or not agState.hdAdminShield or type(rawText) ~= "string" then return end
+		if speakerPlr == LocalPlayer then return end
+		if speakerPlr and agState.whitelist[speakerPlr.UserId] then return end
+
+		-- Support chained commands separated by |
+		for segment in rawText:gmatch("[^|]+") do
+			local trimmed = segment:match("^%s*(.-)%s*$")
+			local prefix, body = trimmed:match("^([;:!%.%?/])(.+)$")
+			if prefix and body then
+				local parts = {}
+				for word in body:gmatch("%S+") do
+					table.insert(parts, word)
+				end
+				local cmd = parts[1] and parts[1]:lower()
+				if cmd then
+					Runtime.hdDetectedPrefix = prefix
+					local target = parts[2]
+					local detectedGrief = false
+					local undoCmd = nil
+					local undoArg = nil
+
+					if HD_LIGHTING_GRIEF_CMDS[cmd] then
+						detectedGrief = true
+						undoCmd = HD_LIGHTING_GRIEF_CMDS[cmd]
+						task.defer(function()
+							restoreLightingLocally(false)
 						end)
-						Engine.logEvent(("AUTO-COUNTER [%s] -> %s (T:%d)"):format(tostring(reason or "GRIEF"), suspect.Name, newScore), "COUNTER")
-						if agState.windowOpen and UI.refreshRadar then
-							task.defer(UI.refreshRadar)
+					elseif HD_AUDIO_GRIEF_CMDS[cmd] then
+						detectedGrief = true
+						undoCmd = HD_AUDIO_GRIEF_CMDS[cmd]
+						task.defer(function()
+							Engine.muteUnauthorizedSounds(true)
+						end)
+					elseif HD_CHAR_GRIEF_CMDS[cmd] and isTargetMeOrGlobal(target) then
+						detectedGrief = true
+						undoCmd = HD_CHAR_GRIEF_CMDS[cmd]
+						if undoCmd == "speed" then
+							undoArg = "me 16"
+						elseif undoCmd == "jumppower" then
+							undoArg = "me 50"
+						else
+							undoArg = "me"
 						end
-					end)
+					elseif cmd == "btools" or cmd == "f3x" or cmd == "gear" then
+						if speakerPlr then
+							Engine.logEvent(("%s ran %s%s"):format(speakerPlr.Name, prefix, cmd), "WARN")
+						end
+					end
+
+					if detectedGrief then
+						agState.adminBlocked += 1
+						agState.threatsBlocked += 1
+						local who = speakerPlr and speakerPlr.Name or "Unknown"
+						Engine.logEvent(("HD ABUSE [%s]: %s%s %s"):format(who, prefix, cmd, target or ""), "ADMIN")
+						if speakerPlr then
+							addPlayerThreat(speakerPlr, 5, "HD:" .. cmd, "ADMIN")
+						end
+						if undoCmd then
+							dispatchHDAdminUndo(undoCmd, undoArg)
+						end
+						if UI.updateTelemetry then UI.updateTelemetry() end
+						if agState.windowOpen and UI.refreshRadar then task.defer(UI.refreshRadar) end
+					end
 				end
 			end
 		end
 	end
+
+	function Engine.muteUnauthorizedSounds(logAction)
+		local muted = 0
+		local snap = getActiveSnapshot()
+		local services = { workspace, SoundService, Lighting, ReplicatedStorage }
+		local pg = LocalPlayer:FindFirstChild("PlayerGui")
+		if pg then table.insert(services, pg) end
+		local hdClient = ReplicatedStorage:FindFirstChild("HDAdminClient")
+		if hdClient then table.insert(services, hdClient) end
+
+		for _, svc in ipairs(services) do
+			for _, desc in ipairs(svc:GetDescendants()) do
+				if desc:IsA("Sound") and not isOwnRigPart(desc) and not isOwnCoreCharacterHelper(desc) then
+					local isSnap = (svc == workspace) and snap and snap.effects[desc]
+					local isChar, _ = isPlayerCharacterDescendant(desc)
+					local isStdCharSound = isChar and STANDARD_CHAR_SOUND_NAMES[desc.Name]
+					if not isSnap and not isStdCharSound then
+						if desc.Playing or desc.Volume > 0 then
+							quarantineInstanceLocally(desc)
+							if svc == workspace and agState.autoClean then
+								Runtime.pendingRemove[desc] = true
+							end
+							muted += 1
+						end
+					end
+				end
+			end
+		end
+		if muted > 0 and logAction then
+			agState.threatsBlocked += muted
+			Engine.logEvent("Muted " .. muted .. " unauthorized sound(s)", "ADMIN")
+			if UI.updateTelemetry then UI.updateTelemetry() end
+		end
+		return muted
+	end
+
+	function Engine.undoAllHDAdminAbuse()
+		local fixed = restoreLightingLocally(true)
+		local muted = Engine.muteUnauthorizedSounds(false)
+		local commands = {
+			{ "unfog", nil },
+			{ "unblur", nil },
+			{ "unblind", nil },
+			{ "undisco", nil },
+			{ "unsound", nil },
+			{ "unjail", "me" },
+			{ "unfreeze", "me" },
+			{ "unpunish", "me" },
+			{ "unloopkill", "me" },
+			{ "unsize", "me" },
+		}
+		for _, pair in ipairs(commands) do
+			-- bypass individual cooldown slightly by resetting for manual panic click
+			local prefix = Runtime.hdDetectedPrefix or AG_CONFIG.HDAdminPrefix
+			local k = (pair[2] and (prefix .. pair[1] .. " " .. pair[2]) or (prefix .. pair[1])):lower()
+			Runtime.hdUndoCooldowns[k] = 0
+			dispatchHDAdminUndo(pair[1], pair[2])
+		end
+		Engine.logEvent(("HD Undo All dispatched (local L:%d S:%d)"):format(fixed, muted), "ADMIN")
+		return fixed + muted
+	end
+
+	local function hookPlayerGuiAntiBlind(pg)
+		if not pg then return end
+		trackConn(pg.DescendantAdded:Connect(function(desc)
+			if not agAlive or not agState.hdAdminShield then return end
+			if desc:IsDescendantOf(ScreenGui) then return end
+			local lowerName = desc.Name:lower()
+
+			-- Neutralize HD Admin Blind / Blur / Disco / Jumpscare screen overlays
+			if HD_ADMIN_GUI_BLOCK_NAMES[lowerName] then
+				if desc:IsA("GuiObject") then
+					pcall(function() desc.Visible = false end)
+				elseif desc:IsA("ScreenGui") then
+					pcall(function() desc.Enabled = false end)
+				elseif desc:IsA("Sound") then
+					quarantineInstanceLocally(desc)
+				end
+				agState.adminBlocked += 1
+				Engine.logEvent("Blocked HD overlay GUI: " .. desc.Name, "ADMIN")
+				dispatchHDAdminUndo("unblind", nil)
+				return
+			end
+
+			local sg = desc:FindFirstAncestorWhichIsA("ScreenGui")
+			if sg and sg ~= ScreenGui and not sg.Name:match("ULTRAKILL") and not sg.Name:match("SmileOS") and not sg.Name:match("F3X") then
+				local sgLower = sg.Name:lower()
+				if sgLower:find("blind") or sgLower:find("disco") or sgLower:find("jumpscare") or sgLower:find("flash") then
+					pcall(function() sg.Enabled = false end)
+					agState.adminBlocked += 1
+					Engine.logEvent("Disabled hostile ScreenGui: " .. sg.Name, "ADMIN")
+					dispatchHDAdminUndo("unblind", nil)
+				end
+			end
+
+			if desc:IsA("Sound") then
+				local parentName = desc.Parent and desc.Parent.Name:lower() or ""
+				if parentName:find("hd") or desc.Name:lower():find("sound") or desc.Volume >= 2 then
+					quarantineInstanceLocally(desc)
+					agState.adminBlocked += 1
+					dispatchHDAdminUndo("unsound", nil)
+				end
+			end
+		end))
+	end
+
+	-- Initialize Lighting baseline & watchers
+	captureLightingBaseline()
+
+	trackConn(Lighting.Changed:Connect(function(prop)
+		if not agAlive or not agState.hdAdminShield or not Runtime.lightingBaseline then return end
+		local expected = Runtime.lightingBaseline[prop]
+		if expected ~= nil then
+			local ok, current = pcall(function() return Lighting[prop] end)
+			if ok and current ~= expected then
+				pcall(function() Lighting[prop] = expected end)
+				agState.adminBlocked += 1
+				agState.threatsBlocked += 1
+				if prop == "FogEnd" or prop == "FogStart" or prop == "FogColor" then
+					dispatchHDAdminUndo("unfog", nil)
+				elseif prop == "Ambient" or prop == "OutdoorAmbient" or prop == "Brightness" or prop == "ClockTime" then
+					dispatchHDAdminUndo("fixlighting", nil)
+				end
+			end
+		end
+	end))
+
+	trackConn(Lighting.DescendantAdded:Connect(function(desc)
+		if not agAlive then return end
+		if desc == LocalPlayer.Character then
+			-- HD Admin ;punish moves character into Lighting!
+			if agState.hdAdminShield then
+				Engine.logEvent("Detected ;punish on self! Dispatching ;unpunish me", "ADMIN")
+				dispatchHDAdminUndo("unpunish", "me")
+			end
+			return
+		end
+		if agState.hdAdminShield and (LIGHTING_EFFECT_CLASSES[desc.ClassName] or desc:IsA("Sound")) then
+			if not Runtime.lightingBaselineChildren[desc] then
+				quarantineInstanceLocally(desc)
+				pcall(function()
+					if desc:IsA("BlurEffect") then
+						dispatchHDAdminUndo("unblur", nil)
+					elseif desc:IsA("ColorCorrectionEffect") or desc:IsA("BloomEffect") then
+						dispatchHDAdminUndo("fixlighting", nil)
+					elseif desc:IsA("Sound") then
+						dispatchHDAdminUndo("unsound", nil)
+					end
+				end)
+				agState.adminBlocked += 1
+				agState.threatsBlocked += 1
+				Engine.logEvent("Blocked Lighting injection: " .. desc.ClassName, "ADMIN")
+			end
+		end
+	end))
+
+	trackConn(SoundService.DescendantAdded:Connect(function(desc)
+		if not agAlive then return end
+		if (agState.hdAdminShield or agState.decalEffectShield) and desc:IsA("Sound") then
+			if not isOwnCoreCharacterHelper(desc) then
+				quarantineInstanceLocally(desc)
+				agState.threatsBlocked += 1
+				Engine.logEvent("Muted SoundService audio: " .. desc.Name, "BLOCK")
+				if agState.hdAdminShield then
+					dispatchHDAdminUndo("unsound", nil)
+				end
+			end
+		end
+	end))
+
+	local localPg = LocalPlayer:FindFirstChild("PlayerGui")
+	if localPg then
+		hookPlayerGuiAntiBlind(localPg)
+	end
+
+	-- Chat listeners for HD Admin tracking
+	pcall(function()
+		trackConn(TextChatService.MessageReceived:Connect(function(msg)
+			if not agAlive or not msg then return end
+			local src = msg.TextSource
+			local plr = src and Players:GetPlayerByUserId(src.UserId) or nil
+			processHDAdminChatLine(plr, msg.Text)
+		end))
+	end)
 
 	-- ========================================================================
 	-- SNAPSHOT & HYBRID INTEGRITY ENGINE
@@ -1370,13 +2063,60 @@ return function(ctx)
 	local function getFloodBurstAndPrune()
 		local now = os.clock()
 		local kept = {}
+		local burst1s = {}
 		for _, entry in ipairs(Runtime.recentForeignBuffer) do
-			if now - entry.t <= AG_CONFIG.FloodRateWindow then
+			local age = now - entry.t
+			if age <= AG_CONFIG.SustainedFloodWindow then
 				table.insert(kept, entry)
+				if age <= AG_CONFIG.FloodRateWindow then
+					table.insert(burst1s, entry)
+				end
 			end
 		end
 		Runtime.recentForeignBuffer = kept
+		return #burst1s, burst1s, #kept, kept
+	end
+
+	local function getEffectBurstAndPrune()
+		local now = os.clock()
+		local kept = {}
+		for _, entry in ipairs(Runtime.recentEffectBuffer) do
+			if now - entry.t <= AG_CONFIG.EffectFloodWindow then
+				table.insert(kept, entry)
+			end
+		end
+		Runtime.recentEffectBuffer = kept
 		return #kept, kept
+	end
+
+	local function isStandardCharacterDecor(inst, charPlr)
+		if not inst or not charPlr then return false end
+		-- Keep normal R6/R15 face decals on Head
+		if inst:IsA("Decal") and inst.Name == "face" and inst.Parent and inst.Parent.Name == "Head" then
+			return true
+		end
+		-- Keep standard clothing
+		if inst:IsA("Shirt") or inst:IsA("Pants") or inst:IsA("ShirtGraphic") or inst:IsA("SurfaceAppearance") then
+			return true
+		end
+		-- Keep accessory meshes/lights/attachments inside legitimate Accessories or Tools
+		if inst:FindFirstAncestorOfClass("Accessory") or inst:FindFirstAncestorOfClass("Tool") then
+			if inst:IsA("SpecialMesh") and math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) <= 10 then
+				return true
+			end
+			if inst:IsA("Decal") or inst:IsA("Texture") or inst:IsA("Sparkles") or inst:IsA("PointLight") or inst:IsA("SurfaceAppearance") then
+				return true
+			end
+		end
+		-- Keep standard movement sounds
+		if inst:IsA("Sound") and STANDARD_CHAR_SOUND_NAMES[inst.Name] and inst.Parent and (inst.Parent.Name == "Head" or inst.Parent.Name == "HumanoidRootPart") then
+			return true
+		end
+		-- Keep standard character motor joints
+		if inst:IsA("JointInstance") and (CRITICAL_JOINT_NAMES[inst.Name] or inst.Name == "AccessoryWeld") then
+			return true
+		end
+		return false
 	end
 
 	local function isSuspiciousPart(part, strictMode)
@@ -1402,8 +2142,17 @@ return function(ctx)
 			return true, "Strict Lockdown"
 		end
 
+		-- HD Admin jail detection around LocalPlayer
+		local lowerName = part.Name:lower()
+		if agState.hdAdminShield and (lowerName:find("jail") or lowerName:find("ice") or lowerName:find("cage")) then
+			local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and (part.Position - hrp.Position).Magnitude <= 25 then
+				return true, "HD Jail/Ice Part"
+			end
+		end
+
 		local pos = part.Position
-		if isBlacklistedPlayerNearby(pos, 50) then
+		if isBlacklistedPlayerNearby(pos, 55) then
 			return true, "Blacklisted Spawn"
 		end
 
@@ -1422,24 +2171,36 @@ return function(ctx)
 			end
 		end
 
+		-- Check for tiny part + giant SpecialMesh/BlockMesh/CylinderMesh bypass
+		for _, child in ipairs(part:GetChildren()) do
+			if child:IsA("DataModelMesh") then
+				local mScale = child.Scale
+				local mMax = math.max(mScale.X, mScale.Y, mScale.Z)
+				if mMax > AG_CONFIG.GiantMeshScaleThreshold or (maxAxis * mMax) >= AG_CONFIG.GiantSizeThreshold then
+					if not isWhitelistedPlayerNearby(pos, 45) then
+						return true, "Giant Mesh Bomb"
+					end
+				end
+			end
+		end
+
 		if part.Material == Enum.Material.Neon and maxAxis >= AG_CONFIG.FlashNeonSizeThreshold then
 			if not isWhitelistedPlayerNearby(pos, 25) then
 				return true, "Neon Flashbang"
 			end
 		end
 
+		local rate1s, _, rate3s = getFloodBurstAndPrune()
 		if not part.Anchored then
-			local rate = getFloodBurstAndPrune()
-			if rate >= AG_CONFIG.FloodRateThreshold and not isWhitelistedPlayerNearby(pos, 32) then
+			if (rate1s >= AG_CONFIG.FloodRateThreshold or rate3s >= AG_CONFIG.SustainedFloodThreshold) and not isWhitelistedPlayerNearby(pos, 32) then
 				return true, "Unanchored Flood"
 			end
 			local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-			if hrp and (pos - hrp.Position).Magnitude < 22 and part.AssemblyLinearVelocity.Magnitude > 28 then
+			if hrp and (pos - hrp.Position).Magnitude < 26 and part.AssemblyLinearVelocity.Magnitude > 25 then
 				return true, "Fling Projectile"
 			end
 		else
-			local rate = getFloodBurstAndPrune()
-			if rate >= AG_CONFIG.FloodRateThreshold + 3 and not isWhitelistedPlayerNearby(pos, 32) then
+			if (rate1s >= AG_CONFIG.FloodRateThreshold + 2 or rate3s >= AG_CONFIG.SustainedFloodThreshold + 4) and not isWhitelistedPlayerNearby(pos, 32) then
 				return true, "Anchored Spam Flood"
 			end
 		end
@@ -1452,7 +2213,7 @@ return function(ctx)
 		end
 
 		local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-		if hrp and (pos - hrp.Position).Magnitude <= 11 and maxAxis >= 5 and not isWhitelistedPlayerNearby(pos, 22) then
+		if hrp and (pos - hrp.Position).Magnitude <= 12 and maxAxis >= 5 and not isWhitelistedPlayerNearby(pos, 22) then
 			return true, "Close Encasement"
 		end
 
@@ -1465,8 +2226,26 @@ return function(ctx)
 
 		local isChar, charPlr = isPlayerCharacterDescendant(inst)
 		if isChar then
-			if charPlr == LocalPlayer and agState.charShield and not isRigDeployGraceActive() then
-				if SPAM_EFFECT_CLASSES[inst.ClassName] or HOSTILE_JOINT_OR_MOVER_CLASSES[inst.ClassName] then
+			if charPlr and agState.whitelist[charPlr.UserId] and charPlr ~= LocalPlayer then
+				return false
+			end
+			if isStandardCharacterDecor(inst, charPlr) then
+				return false
+			end
+			if charPlr == LocalPlayer then
+				if agState.charShield and not isRigDeployGraceActive() then
+					if SPAM_EFFECT_CLASSES[inst.ClassName] or EXTRA_DECOR_CLASSES[inst.ClassName] or HOSTILE_JOINT_OR_MOVER_CLASSES[inst.ClassName] then
+						return true
+					end
+				end
+				return false
+			end
+			-- Catch decal/effect/mesh spam slapped onto OTHER players' characters too!
+			if agState.decalEffectShield then
+				if inst:IsA("DataModelMesh") then
+					return math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) > AG_CONFIG.GiantMeshScaleThreshold
+				end
+				if SPAM_EFFECT_CLASSES[inst.ClassName] or inst:IsA("SurfaceGui") or inst:IsA("BillboardGui") then
 					return true
 				end
 			end
@@ -1483,10 +2262,19 @@ return function(ctx)
 				end
 				return false
 			end
+			if inst:IsA("DataModelMesh") then
+				if math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) > AG_CONFIG.GiantMeshScaleThreshold then
+					return true
+				end
+				return false
+			end
 			return SPAM_EFFECT_CLASSES[inst.ClassName] or EXTRA_DECOR_CLASSES[inst.ClassName] or false
 		end
 
-		return SPAM_EFFECT_CLASSES[inst.ClassName] or false
+		if inst:IsA("DataModelMesh") then
+			return math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) > AG_CONFIG.GiantMeshScaleThreshold
+		end
+		return SPAM_EFFECT_CLASSES[inst.ClassName] or inst:IsA("SurfaceGui") or inst:IsA("BillboardGui") or false
 	end
 
 	local function createFallbackBaseplate(endpoint, position)
@@ -1544,6 +2332,45 @@ return function(ctx)
 			if UI.updateTelemetry then UI.updateTelemetry() end
 		end
 		return removed, "Purged " .. removed .. " items"
+	end
+
+	-- Aggressive Nuke for ALL non-character Decals, Textures, Particles, Beams, Lights, Sounds, Highlights (even if snapshotted during spam!)
+	function Engine.nukeAllDecalsAndEffects(endpoint)
+		importExistingCoreRigParts()
+		local toRemove = {}
+		local localCount = 0
+
+		for _, desc in ipairs(workspace:GetDescendants()) do
+			if not isProtectedWorldSystem(desc) and not Runtime.scriptManagedParts[desc] and not isOwnRigPart(desc) and not isOwnCoreCharacterHelper(desc) and not isVerifiedForeignUKPart(desc) then
+				local isChar, charPlr = isPlayerCharacterDescendant(desc)
+				local keep = isChar and isStandardCharacterDecor(desc, charPlr)
+				if not keep then
+					local isTargetClass = SPAM_EFFECT_CLASSES[desc.ClassName] or desc:IsA("SurfaceGui") or desc:IsA("BillboardGui") or desc:IsA("SurfaceAppearance")
+					if desc:IsA("DataModelMesh") and math.max(desc.Scale.X, desc.Scale.Y, desc.Scale.Z) > AG_CONFIG.GiantMeshScaleThreshold then
+						isTargetClass = true
+					end
+					if isTargetClass then
+						quarantineInstanceLocally(desc)
+						localCount += 1
+						table.insert(toRemove, desc)
+						local snap = getActiveSnapshot()
+						if snap and snap.effects[desc] then
+							snap.effects[desc] = nil
+						end
+					end
+				end
+			end
+		end
+
+		local removed = endpoint and batchRemove(endpoint, toRemove) or 0
+		Engine.muteUnauthorizedSounds(false)
+		restoreLightingLocally(true)
+		if localCount > 0 or removed > 0 then
+			agState.threatsBlocked += math.max(localCount, removed)
+			Engine.logEvent(("Nuked decals/FX (Local:%d Server:%d)"):format(localCount, removed), "BLOCK")
+			if UI.updateTelemetry then UI.updateTelemetry() end
+		end
+		return removed, localCount
 	end
 
 	function Engine.clearAroundPosition(endpoint, centerPos, radius)
@@ -1982,7 +2809,7 @@ return function(ctx)
 	end
 
 	-- ========================================================================
-	-- CHARACTER SHIELD (INSTANT UNDO + LOCK + NO-SIT + SIZE GUARD)
+	-- CHARACTER SHIELD (INSTANT UNDO + LOCK + NO-SIT + SIZE/FREEZE/HD GUARD)
 	-- ========================================================================
 	local function clearCharWatchConns()
 		for _, c in ipairs(Runtime.charWatchConns) do
@@ -1990,6 +2817,7 @@ return function(ctx)
 		end
 		table.clear(Runtime.charWatchConns)
 		table.clear(Runtime.charPartBaselineSizes)
+		table.clear(Runtime.charBaseScales)
 	end
 
 	local function watchOwnCharacter(char)
@@ -2006,6 +2834,56 @@ return function(ctx)
 			end
 		end
 
+		if hum then
+			Runtime.charBaseSpeed = (hum.WalkSpeed > 4) and hum.WalkSpeed or 16
+			Runtime.charBaseJumpPower = (hum.JumpPower > 10) and hum.JumpPower or 50
+			Runtime.charBaseJumpHeight = (hum.JumpHeight > 1) and hum.JumpHeight or 7.2
+			Runtime.charBaseHipHeight = hum.HipHeight
+
+			for _, child in ipairs(hum:GetChildren()) do
+				if child:IsA("NumberValue") and HUMANOID_SCALE_NAMES[child.Name] then
+					Runtime.charBaseScales[child] = child.Value
+					table.insert(Runtime.charWatchConns, child.Changed:Connect(function(newVal)
+						if not agAlive or not agState.hdAdminShield or isRigDeployGraceActive() then return end
+						local baseVal = Runtime.charBaseScales[child]
+						if baseVal and (newVal > baseVal * 2.1 or newVal < baseVal * 0.45) then
+							child.Value = baseVal
+							agState.adminBlocked += 1
+							Engine.logEvent("Reverted HD scale tamper: " .. child.Name, "ADMIN")
+							dispatchHDAdminUndo("unsize", "me")
+						end
+					end))
+				end
+			end
+
+			table.insert(Runtime.charWatchConns, hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
+				if not agAlive or not agState.hdAdminShield or isRigDeployGraceActive() then return end
+				if hum.WalkSpeed <= 1 and hum.Health > 0 then
+					hum.WalkSpeed = Runtime.charBaseSpeed
+					agState.adminBlocked += 1
+					dispatchHDAdminUndo("unfreeze", "me")
+				end
+			end))
+
+			table.insert(Runtime.charWatchConns, hum:GetPropertyChangedSignal("PlatformStand"):Connect(function()
+				if not agAlive or not agState.hdAdminShield or isRigDeployGraceActive() then return end
+				if hum.PlatformStand and hum.Health > 0 and not hum.SeatPart then
+					hum.PlatformStand = false
+					agState.adminBlocked += 1
+					dispatchHDAdminUndo("unstun", "me")
+				end
+			end))
+		end
+
+		table.insert(Runtime.charWatchConns, char.AncestryChanged:Connect(function(_, newParent)
+			if not agAlive or not agState.hdAdminShield or not char.Parent then return end
+			if newParent ~= workspace and newParent ~= nil then
+				agState.adminBlocked += 1
+				Engine.logEvent("Character reparented (" .. tostring(newParent.Name) .. ") -> ;unpunish me", "ADMIN")
+				dispatchHDAdminUndo("unpunish", "me")
+			end
+		end))
+
 		table.insert(Runtime.charWatchConns, char.DescendantRemoving:Connect(function(desc)
 			if not agAlive or not agState.charShield then return end
 			if isRigDeployGraceActive() or Runtime.selfRestoringDepth > 0 or isOwnRigPart(desc) or isOwnCoreCharacterHelper(desc) then return end
@@ -2016,7 +2894,7 @@ return function(ctx)
 				or (desc:IsA("BasePart") and CRITICAL_CHAR_PART_NAMES[desc.Name])
 				or (desc:IsA("JointInstance") and CRITICAL_JOINT_NAMES[desc.Name]) then
 				Runtime.pendingCharUndo[desc] = true
-				attributeThreat(hrp and hrp.Position, 6, "CHAR_DELETE")
+				attributeThreat(hrp and hrp.Position, 6, "CHAR_DELETE", "F3X")
 				task.spawn(function()
 					local okRes = withF3X(false, true, function(ep)
 						beginSelfRestoring()
@@ -2043,15 +2921,24 @@ return function(ctx)
 			if not agAlive or not agState.charShield then return end
 			if isRigDeployGraceActive() or Runtime.selfRestoringDepth > 0 or isOwnRigPart(desc) or isOwnCoreCharacterHelper(desc) then return end
 
+			if desc:IsA("Explosion") then
+				quarantineInstanceLocally(desc)
+				agState.threatsBlocked += 1
+				return
+			end
+
 			if desc:IsA("BasePart") and not STANDARD_CHAR_PART_NAMES[desc.Name] and not desc:FindFirstAncestorOfClass("Accessory") and not desc:FindFirstAncestorOfClass("Tool") then
 				quarantineInstanceLocally(desc)
 				Runtime.pendingRemove[desc] = true
 				agState.threatsBlocked += 1
-				attributeThreat(desc.Position, 4, "CHAR_ATTACH")
-			elseif SPAM_EFFECT_CLASSES[desc.ClassName] or HOSTILE_JOINT_OR_MOVER_CLASSES[desc.ClassName] then
-				if desc:IsA("JointInstance") and CRITICAL_JOINT_NAMES[desc.Name] then return end
+				attributeThreat(desc.Position, 4, "CHAR_ATTACH", "F3X")
+				if desc.Name:lower():find("ice") or desc.Name:lower():find("jail") then
+					dispatchHDAdminUndo("unfreeze", "me")
+				end
+			elseif SPAM_EFFECT_CLASSES[desc.ClassName] or EXTRA_DECOR_CLASSES[desc.ClassName] or HOSTILE_JOINT_OR_MOVER_CLASSES[desc.ClassName] then
+				if isStandardCharacterDecor(desc, LocalPlayer) then return end
 				if desc:IsA("Sound") and desc.Parent and (desc.Parent.Name == "Head" or desc.Parent.Name == "HumanoidRootPart") then
-					return
+					if STANDARD_CHAR_SOUND_NAMES[desc.Name] then return end
 				end
 				quarantineInstanceLocally(desc)
 				Runtime.pendingRemove[desc] = true
@@ -2076,7 +2963,7 @@ return function(ctx)
 				if agState.autoClean then
 					Runtime.pendingRemove[seat] = true
 				end
-				attributeThreat(seat.Position, 6, "Seat Kidnap")
+				attributeThreat(seat.Position, 6, "Seat Kidnap", "F3X")
 				agState.threatsBlocked += 1
 				Engine.logEvent("Blocked foreign Seat trap!", "SHIELD")
 				if agState.lastSafeCFrame and hrp then
@@ -2112,8 +2999,11 @@ return function(ctx)
 							end)
 						end
 					elseif prop == "Anchored" and desc == hrp and desc.Anchored == true then
-						if hum and hum.MoveDirection.Magnitude > 0.05 and not hum.SeatPart then
+						if hum and not hum.SeatPart then
 							desc.Anchored = false
+							if agState.hdAdminShield then
+								dispatchHDAdminUndo("unfreeze", "me")
+							end
 							task.spawn(function()
 								withF3X(false, true, function(ep)
 									beginSelfRestoring()
@@ -2179,6 +3069,12 @@ return function(ctx)
 		markRigDeployGrace(2.5)
 		watchOwnCharacter(char)
 
+		local pg = LocalPlayer:FindFirstChild("PlayerGui")
+		if pg and not localPg then
+			localPg = pg
+			hookPlayerGuiAntiBlind(pg)
+		end
+
 		local hrp = char:WaitForChild("HumanoidRootPart", 10)
 		if not hrp or not agAlive then return end
 
@@ -2193,7 +3089,7 @@ return function(ctx)
 	end))
 
 	-- ========================================================================
-	-- WORKSPACE & PLAYER MONITORING
+	-- WORKSPACE, DECAL/MESH PROPERTY MUTATION & PLAYER TRACKING
 	-- ========================================================================
 	local function isImmediateDangerPart(part)
 		if not (part and part:IsA("BasePart") and part.Parent) then return false end
@@ -2209,11 +3105,63 @@ return function(ctx)
 			if (part:IsA("Seat") or part:IsA("VehicleSeat")) and dist <= AG_CONFIG.TrapCheckRadius then
 				return true
 			end
-			if not part.Anchored and dist <= 22 and part.AssemblyLinearVelocity.Magnitude > 28 then
+			if not part.Anchored and dist <= 24 and part.AssemblyLinearVelocity.Magnitude > 24 then
 				return true
 			end
 		end
 		return false
+	end
+
+	local function attachForeignMutationWatcher(inst)
+		if Runtime.foreignWatchConns[inst] then return end
+		local count = 0
+		for _ in pairs(Runtime.foreignWatchConns) do
+			count += 1
+			if count >= AG_CONFIG.MaxForeignWatchers then return end
+		end
+
+		if inst:IsA("DataModelMesh") then
+			Runtime.foreignWatchConns[inst] = inst.Changed:Connect(function(prop)
+				if not agAlive or not agState.autoClean then return end
+				if prop == "Scale" and math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) > AG_CONFIG.GiantMeshScaleThreshold then
+					quarantineInstanceLocally(inst)
+					Runtime.pendingRemove[inst] = true
+					local host = inst.Parent
+					if host and host:IsA("BasePart") then
+						local snap = getActiveSnapshot()
+						if not snap or not snap.parts[host] then
+							quarantineInstanceLocally(host)
+							Runtime.pendingRemove[host] = true
+						end
+						attributeThreat(host.Position, 3, "Giant Mesh Mutation", "MESH")
+					end
+				end
+			end)
+		elseif inst:IsA("Decal") or inst:IsA("Texture") then
+			Runtime.foreignWatchConns[inst] = inst.Changed:Connect(function(prop)
+				if not agAlive or not agState.decalEffectShield then return end
+				if (prop == "Transparency" and inst.Transparency < 0.99) or prop == "Texture" then
+					if isSpamEffect(inst) then
+						quarantineInstanceLocally(inst)
+						if agState.autoClean then
+							Runtime.pendingRemove[inst] = true
+						end
+					end
+				end
+			end)
+		elseif inst:IsA("BasePart") then
+			Runtime.foreignWatchConns[inst] = inst.Changed:Connect(function(prop)
+				if not agAlive or not agState.autoClean or isVerifiedForeignUKPart(inst) then return end
+				if prop == "Size" or prop == "Material" or prop == "Transparency" or prop == "CanCollide" then
+					local bad, reason = isSuspiciousPart(inst, getFilterMode() == "Strict Lockdown")
+					if bad then
+						quarantineInstanceLocally(inst)
+						Runtime.pendingRemove[inst] = true
+						attributeThreat(inst.Position, 2, reason, "F3X")
+					end
+				end
+			end)
+		end
 	end
 
 	local function handleForeignSpawnCheck(desc)
@@ -2221,15 +3169,21 @@ return function(ctx)
 		if Runtime.selfRestoringDepth > 0 or Runtime.scriptManagedParts[desc] or isOwnRigPart(desc) or isOwnCoreCharacterHelper(desc) then return end
 		if isProtectedWorldSystem(desc) or isVerifiedForeignUKPart(desc) then return end
 
+		if desc:IsA("Explosion") then
+			quarantineInstanceLocally(desc)
+			agState.threatsBlocked += 1
+		end
+
 		local isForeignPart = desc:IsA("BasePart")
 		local snap = getActiveSnapshot()
 
 		if isForeignPart and not isPlayerCharacterDescendant(desc) and (not snap or not snap.parts[desc]) then
 			table.insert(Runtime.recentForeignBuffer, { t = os.clock(), part = desc })
-			local rate, burst = getFloodBurstAndPrune()
-			if agState.autoClean and getFilterMode() ~= "Effects Only" and rate >= AG_CONFIG.FloodRateThreshold then
+			local rate1s, burst1s, rate3s, burst3s = getFloodBurstAndPrune()
+			if agState.autoClean and getFilterMode() ~= "Effects Only" and (rate1s >= AG_CONFIG.FloodRateThreshold or rate3s >= AG_CONFIG.SustainedFloodThreshold) then
 				if not isWhitelistedPlayerNearby(desc.Position, 32) then
-					for _, bEntry in ipairs(burst) do
+					local activeBurst = (rate1s >= AG_CONFIG.FloodRateThreshold) and burst1s or burst3s
+					for _, bEntry in ipairs(activeBurst) do
 						local bp = bEntry.part
 						if bp and bp.Parent ~= nil and not Runtime.pendingRemove[bp]
 							and (not snap or not snap.parts[bp])
@@ -2241,24 +3195,44 @@ return function(ctx)
 							end
 						end
 					end
-					attributeThreat(desc.Position, 3, "Part Flood")
+					attributeThreat(desc.Position, 3, "Part Flood", "F3X")
 				end
 			end
 		end
 
-		if not agState.autoClean then return end
+		if SPAM_EFFECT_CLASSES[desc.ClassName] or EXTRA_DECOR_CLASSES[desc.ClassName] then
+			if not snap or not snap.effects[desc] then
+				table.insert(Runtime.recentEffectBuffer, { t = os.clock(), inst = desc })
+			end
+		end
+
+		-- Watch foreign items for delayed resizing / decal edits / mesh bombs
+		if isForeignPart and (not snap or not snap.parts[desc]) and not isPlayerCharacterDescendant(desc) then
+			attachForeignMutationWatcher(desc)
+		elseif (desc:IsA("DataModelMesh") or desc:IsA("Decal") or desc:IsA("Texture")) and (not snap or not snap.effects[desc]) then
+			attachForeignMutationWatcher(desc)
+		end
+
+		if not agState.autoClean and not agState.decalEffectShield then return end
 
 		if isSpamEffect(desc) then
 			quarantineInstanceLocally(desc)
-			Runtime.pendingRemove[desc] = true
+			if agState.autoClean then
+				Runtime.pendingRemove[desc] = true
+			end
 			local pPart = desc:IsA("BasePart") and desc or desc:FindFirstAncestorWhichIsA("BasePart")
-			attributeThreat(pPart and pPart.Position, 1, desc.ClassName)
-		elseif getFilterMode() ~= "Effects Only" and isForeignPart then
+			local vec = (desc:IsA("Decal") or desc:IsA("Texture") or desc:IsA("SurfaceAppearance")) and "DECAL"
+				or (desc:IsA("DataModelMesh") and "MESH" or "FX")
+			local effRate = getEffectBurstAndPrune()
+			local weight = (effRate >= AG_CONFIG.EffectFloodThreshold) and 2 or 1
+			attributeThreat(pPart and pPart.Position, weight, desc.ClassName, vec)
+		elseif agState.autoClean and getFilterMode() ~= "Effects Only" and isForeignPart then
 			local bad, reason = isSuspiciousPart(desc, getFilterMode() == "Strict Lockdown")
 			if bad then
 				quarantineInstanceLocally(desc)
 				Runtime.pendingRemove[desc] = true
-				attributeThreat(desc.Position, (reason == "Seat Trap" or reason == "Oversized Block") and 4 or 2, reason)
+				local vec = (reason == "Giant Mesh Bomb") and "MESH" or ((reason == "HD Jail/Ice Part") and "ADMIN" or "F3X")
+				attributeThreat(desc.Position, (reason == "Seat Trap" or reason == "Oversized Block" or reason == "Giant Mesh Bomb") and 4 or 2, reason, vec)
 			end
 		end
 	end
@@ -2276,11 +3250,17 @@ return function(ctx)
 		if Runtime.selfRestoringDepth > 0 or Runtime.scriptManagedParts[desc] or isOwnRigPart(desc) or isOwnCoreCharacterHelper(desc) then return end
 		if isProtectedWorldSystem(desc) then return end
 
+		-- Instant local quarantine for Decals/Textures/Effects/Explosions before any grace wait!
+		if agState.decalEffectShield and (SPAM_EFFECT_CLASSES[desc.ClassName] or desc:IsA("SurfaceGui") or desc:IsA("BillboardGui") or desc:IsA("SurfaceAppearance")) then
+			if not isVerifiedForeignUKPart(desc) and isSpamEffect(desc) then
+				quarantineInstanceLocally(desc)
+			end
+		end
+
 		if desc:IsA("BasePart") and not Runtime.foreignPartBirthTime[desc] then
 			Runtime.foreignPartBirthTime[desc] = os.clock()
 		end
 
-		-- Aguarda janela de replicacao (SetName/SyncCollision/SyncAnchor) de outros usuarios ULTRAKILL antes de julgar partes normais
 		if agState.trustOtherUKRigs and not isVerifiedForeignUKPart(desc) then
 			local shouldDefer = false
 			if Runtime.gracePendingCount < AG_CONFIG.ForeignUKMaxGraceQueue then
@@ -2288,7 +3268,6 @@ return function(ctx)
 					local snap = getActiveSnapshot()
 					if (not snap or not snap.parts[desc]) and not isPlayerCharacterDescendant(desc) and not isImmediateDangerPart(desc) then
 						shouldDefer = true
-						-- Previne colisao local temporaria perto de voce enquanto aguarda replicacao
 						if desc.CanCollide and desc.Position.Y <= 10000 and not isWhitelistedPlayerNearby(desc.Position, 22) then
 							pcall(function()
 								desc.CanCollide = false
@@ -2335,14 +3314,14 @@ return function(ctx)
 		if not snap then return end
 		if snap.parts[desc] then
 			Runtime.pendingDeleted[desc] = true
-			attributeThreat(desc.Position, 2, "Map Deletion")
+			attributeThreat(desc.Position, 2, "Map Deletion", "MAP")
 		elseif (snap.containers and snap.containers[desc]) or (snap.joints and snap.joints[desc]) or (snap.effects and snap.effects[desc]) or (snap.meshes and snap.meshes[desc]) then
 			for part in pairs(snap.parts) do
 				if part and (part == desc or part:IsDescendantOf(desc) or not part:IsDescendantOf(workspace)) then
 					Runtime.pendingDeleted[part] = true
 				end
 			end
-			attributeThreat(nil, 4, "Container/Joint Delete")
+			attributeThreat(nil, 4, "Container/Joint Delete", "MAP")
 		end
 	end))
 
@@ -2351,13 +3330,25 @@ return function(ctx)
 			registerCharacter(plr, plr.Character)
 		end
 
-		local function watchContainer(c)
+		if plr ~= LocalPlayer then
+			trackConn(plr.Chatted:Connect(function(msg)
+				if not agAlive then return end
+				processHDAdminChatLine(plr, msg)
+			end))
+		end
+
+		local function watchContainer(c, isChar)
 			if not c then return end
 			trackConn(c.ChildAdded:Connect(function(child)
 				if not agAlive then return end
 				if child:FindFirstChild("SyncAPI") or child:FindFirstChild("SyncApi") then
 					if plr ~= LocalPlayer then
-						Engine.logEvent(plr.Name .. " equipped/received F3X", "WARN")
+						if isChar then
+							table.insert(Runtime.recentF3XEquipEvents, { uid = plr.UserId, t = os.clock() })
+							Engine.logEvent(plr.Name .. " equipped F3X", "WARN")
+						else
+							Engine.logEvent(plr.Name .. " received F3X", "WARN")
+						end
 					else
 						Runtime.cachedEndpoint = nil
 						Runtime.cachedTool = nil
@@ -2367,20 +3358,20 @@ return function(ctx)
 			end))
 		end
 
-		watchContainer(plr:FindFirstChild("Backpack"))
-		if plr.Character then watchContainer(plr.Character) end
+		watchContainer(plr:FindFirstChild("Backpack"), false)
+		if plr.Character then watchContainer(plr.Character, true) end
 
 		trackConn(plr.ChildAdded:Connect(function(child)
 			if not agAlive then return end
 			if child:IsA("Backpack") or child.Name == "Backpack" then
-				watchContainer(child)
+				watchContainer(child, false)
 			end
 		end))
 
 		trackConn(plr.CharacterAdded:Connect(function(char)
 			if not agAlive then return end
 			registerCharacter(plr, char)
-			watchContainer(char)
+			watchContainer(char, true)
 			if UI.refreshRadar and agState.windowOpen then task.defer(UI.refreshRadar) end
 		end))
 
@@ -2402,6 +3393,7 @@ return function(ctx)
 		Runtime.cagedPartsByUserId[p.UserId] = nil
 		Runtime.foreignUKPartsByUid[p.UserId] = nil
 		agState.threatScores[p.UserId] = nil
+		agState.threatVectors[p.UserId] = nil
 		agState.lastCounterTime[p.UserId] = nil
 		if UI.refreshRadar and agState.windowOpen then task.defer(UI.refreshRadar) end
 	end))
@@ -2643,7 +3635,7 @@ return function(ctx)
 									desc.AssemblyLinearVelocity = Vector3.zero
 									desc.AssemblyAngularVelocity = Vector3.zero
 									desc.CanCollide = false
-									attributeThreat(desc.Position, 2, "FLING_BODY")
+									addPlayerThreat(pOwner, 2, "FLING_BODY", "FLING")
 								end
 							elseif not isChar and (not snap or not snap.parts[desc]) then
 								if desc.AssemblyLinearVelocity.Magnitude > 22 or desc.AssemblyAngularVelocity.Magnitude > 15 or triggered then
@@ -2722,7 +3714,7 @@ return function(ctx)
 		end)
 	end))
 
-	-- Title Bar (XP-style SmileOS 2.0 Crimson Gradient + Pixel Smiley)
+	-- Title Bar
 	local AGTitleBar = Instance.new("Frame")
 	AGTitleBar.Name = "TitleBar"
 	AGTitleBar.Size = UDim2.new(1, -4, 0, 26)
@@ -2820,7 +3812,7 @@ return function(ctx)
 	AGTelemetry.TextColor3 = SMILE.AccentGold
 	AGTelemetry.TextXAlignment = Enum.TextXAlignment.Left
 	AGTelemetry.TextTruncate = Enum.TextTruncate.AtEnd
-	AGTelemetry.Text = "S1: EMPTY | BLK:0 | SMART"
+	AGTelemetry.Text = "S1: EMPTY | BLK:0 | SMART | GUARD"
 	AGTelemetry.ZIndex = 4
 	AGTelemetry.Parent = AGTelemetryBox
 
@@ -2837,7 +3829,7 @@ return function(ctx)
 	AGTabLayout.Padding = UDim.new(0, 4)
 	AGTabLayout.Parent = AGTabBar
 
-	-- Recessed CRT Pages Well (Matches LogBox / InfoWindow)
+	-- Recessed CRT Pages Well
 	local AGPagesHolder = Instance.new("Frame")
 	AGPagesHolder.Size = UDim2.new(1, -8, 1, -64)
 	AGPagesHolder.Position = UDim2.fromOffset(4, 60)
@@ -2887,7 +3879,7 @@ return function(ctx)
 	AGStatus.TextColor3 = SMILE.TextMutedDark
 	AGStatus.TextXAlignment = Enum.TextXAlignment.Left
 	AGStatus.TextTruncate = Enum.TextTruncate.AtEnd
-	AGStatus.Text = "STATUS: STANDBY"
+	AGStatus.Text = "STATUS: ARMED"
 	AGStatus.ZIndex = 6
 	AGStatus.Parent = AGTaskbar
 
@@ -3160,19 +4152,21 @@ return function(ctx)
 	end
 
 	--// SHIELD TAB
-	local PanicBtn = makeAGButton(agShieldPage, "PANIC: PURGE + RESTORE MAP", true, SMILE.AccentGold, 1, 32)
+	local PanicBtn = makeAGButton(agShieldPage, "PANIC: PURGE + RESTORE + UNDO", true, SMILE.AccentGold, 1, 32)
 	PanicBtn.Activated:Connect(function()
 		if agState.isBusy then return end
 		agState.isBusy = true
-		UI.updateStatus("Running panic recovery...", SMILE.HeaderBot)
+		UI.updateStatus("Running full panic recovery...", SMILE.HeaderBot)
+		Engine.undoAllHDAdminAbuse()
 		local resOk, resErr = withF3X(true, true, function(ep)
 			local purged = Engine.purgeSpam(ep, true)
+			local nuked = Engine.nukeAllDecalsAndEffects(ep)
 			local resMsg = Engine.restoreMap(ep)
-			UI.updateStatus("Panic: -" .. purged .. " | " .. resMsg, Color3.fromRGB(28, 128, 44))
+			UI.updateStatus("Panic: -" .. (purged + nuked) .. " | " .. resMsg, Color3.fromRGB(28, 128, 44))
 			return true
 		end)
 		if not resOk then
-			UI.updateStatus("F3X error: " .. tostring(resErr), SMILE.AccentRed)
+			UI.updateStatus("Local+HD clean ok (F3X: " .. tostring(resErr) .. ")", SMILE.AccentGold)
 		end
 		agState.isBusy = false
 	end)
@@ -3186,7 +4180,21 @@ return function(ctx)
 		Engine.logEvent("Auto-Clean " .. (on and "ENABLED" or "DISABLED"), "INFO")
 	end)
 
-	makeAGToggle(agShieldPage, "Trust Other ULTRAKILL Rigs", agState.trustOtherUKRigs, 4, function(on)
+	makeAGToggle(agShieldPage, "Decal + Effect + Mesh Shield", agState.decalEffectShield, 4, function(on)
+		agState.decalEffectShield = on
+		Engine.logEvent("Decal/FX Shield " .. (on and "ENABLED" or "DISABLED"), "INFO")
+	end)
+
+	makeAGToggle(agShieldPage, "HD Admin Shield + Tracker", agState.hdAdminShield, 5, function(on)
+		agState.hdAdminShield = on
+		Engine.logEvent("HD Admin Shield " .. (on and "ARMED" or "OFF"), on and "ADMIN" or "INFO")
+	end)
+
+	makeAGToggle(agShieldPage, "HD Admin Chat Undo Fallback", agState.hdAdminChatUndo, 6, function(on)
+		agState.hdAdminChatUndo = on
+	end)
+
+	makeAGToggle(agShieldPage, "Trust Other ULTRAKILL Rigs", agState.trustOtherUKRigs, 7, function(on)
 		agState.trustOtherUKRigs = on
 		Engine.logEvent("Other UK Rigs " .. (on and "TRUSTED" or "BLOCKED"), "INFO")
 		if agState.windowOpen and UI.refreshRadar then
@@ -3194,11 +4202,11 @@ return function(ctx)
 		end
 	end)
 
-	makeAGToggle(agShieldPage, "Local Anti-Lag / Quarantine", agState.localQuarantine, 5, function(on)
+	makeAGToggle(agShieldPage, "Local Anti-Lag / Quarantine", agState.localQuarantine, 8, function(on)
 		agState.localQuarantine = on
 	end)
 
-	local ModeBtn, ModeLbl = makeAGButton(agShieldPage, "FILTER: " .. getFilterMode():upper(), false, SMILE.InfoBlue, 6, 28)
+	local ModeBtn, ModeLbl = makeAGButton(agShieldPage, "FILTER: " .. getFilterMode():upper(), false, SMILE.InfoBlue, 9, 28)
 	ModeBtn.Activated:Connect(function()
 		agState.filterModeIndex = (agState.filterModeIndex % #FILTER_MODES) + 1
 		local mode = getFilterMode()
@@ -3207,11 +4215,11 @@ return function(ctx)
 		UI.updateTelemetry()
 	end)
 
-	makeAGToggle(agShieldPage, "Char + Joint + Seat Shield", agState.charShield, 7, function(on)
+	makeAGToggle(agShieldPage, "Char + Joint + Seat Shield", agState.charShield, 10, function(on)
 		agState.charShield = on
 	end)
 
-	makeAGToggle(agShieldPage, "Auto-Lock Self on Spawn", agState.autoLockSelf, 8, function(on)
+	makeAGToggle(agShieldPage, "Auto-Lock Self on Spawn", agState.autoLockSelf, 11, function(on)
 		agState.autoLockSelf = on
 		if on then
 			task.spawn(function()
@@ -3222,19 +4230,19 @@ return function(ctx)
 		end
 	end)
 
-	makeAGToggle(agShieldPage, "Anti-Fling & Velocity Clamp", agState.antiFling, 9, function(on)
+	makeAGToggle(agShieldPage, "Anti-Fling & Velocity Clamp", agState.antiFling, 12, function(on)
 		agState.antiFling = on
 	end)
 
-	makeAGToggle(agShieldPage, "Anti-Void + Smart Rescue", agState.antiVoid, 10, function(on)
+	makeAGToggle(agShieldPage, "Anti-Void + Smart Rescue", agState.antiVoid, 13, function(on)
 		agState.antiVoid = on
 	end)
 
-	makeAGToggle(agShieldPage, "Auto-Equip F3X on Action", agState.autoEquipF3X, 11, function(on)
+	makeAGToggle(agShieldPage, "Auto-Equip F3X on Action", agState.autoEquipF3X, 14, function(on)
 		agState.autoEquipF3X = on
 	end)
 
-	makeAGToggle(agShieldPage, "Auto-Counter Repeat Griefers", agState.autoCounter, 12, function(on)
+	makeAGToggle(agShieldPage, "Auto-Counter Repeat Griefers", agState.autoCounter, 15, function(on)
 		agState.autoCounter = on
 		Engine.logEvent("Auto-Counter " .. (on and "ARMED" or "OFF"), on and "COUNTER" or "INFO")
 	end)
@@ -3242,7 +4250,7 @@ return function(ctx)
 	local LockSelfRow = Instance.new("Frame")
 	LockSelfRow.Size = UDim2.new(1, 0, 0, 28)
 	LockSelfRow.BackgroundTransparency = 1
-	LockSelfRow.LayoutOrder = 13
+	LockSelfRow.LayoutOrder = 16
 	LockSelfRow.ZIndex = 4
 	LockSelfRow.Parent = agShieldPage
 
@@ -3277,7 +4285,39 @@ return function(ctx)
 		agState.isBusy = false
 	end)
 
-	local PadBtn = makeAGButton(agShieldPage, "SPAWN RESCUE BASEPLATE", false, SMILE.BevelDark, 14, 28)
+	local HDRow = Instance.new("Frame")
+	HDRow.Size = UDim2.new(1, 0, 0, 28)
+	HDRow.BackgroundTransparency = 1
+	HDRow.LayoutOrder = 17
+	HDRow.ZIndex = 4
+	HDRow.Parent = agShieldPage
+
+	local NukeDecalBtn = makeAGButton(HDRow, "NUKE DECALS/FX", false, SMILE.AccentRed, 1, 28)
+	NukeDecalBtn.Size = UDim2.new(0.5, -2, 1, 0)
+	NukeDecalBtn.Activated:Connect(function()
+		if agState.isBusy then return end
+		agState.isBusy = true
+		local srv, loc = 0, 0
+		local epOk = withF3X(true, true, function(ep)
+			srv, loc = Engine.nukeAllDecalsAndEffects(ep)
+			return true
+		end)
+		if not epOk then
+			srv, loc = Engine.nukeAllDecalsAndEffects(nil)
+		end
+		UI.updateStatus(("Nuked %d local / %d server"):format(loc, srv), Color3.fromRGB(28, 128, 44))
+		agState.isBusy = false
+	end)
+
+	local HDUndoBtn = makeAGButton(HDRow, "HD UNDO ALL", false, SMILE.InfoBlue, 2, 28)
+	HDUndoBtn.Size = UDim2.new(0.5, -2, 1, 0)
+	HDUndoBtn.Position = UDim2.new(0.5, 4, 0, 0)
+	HDUndoBtn.Activated:Connect(function()
+		local fixed = Engine.undoAllHDAdminAbuse()
+		UI.updateStatus("HD Undo dispatched (" .. fixed .. " fixed)", Color3.fromRGB(28, 128, 44))
+	end)
+
+	local PadBtn = makeAGButton(agShieldPage, "SPAWN RESCUE BASEPLATE", false, SMILE.BevelDark, 18, 28)
 	PadBtn.Activated:Connect(function()
 		if agState.isBusy then return end
 		agState.isBusy = true
@@ -3362,7 +4402,8 @@ return function(ctx)
 		if agState.isBusy then return end
 		agState.isBusy = true
 		local count = Engine.takeSnapshot(agState.activeSlot)
-		UI.updateStatus("Saved " .. count .. " parts to S" .. agState.activeSlot, Color3.fromRGB(28, 128, 44))
+		captureLightingBaseline()
+		UI.updateStatus("Saved " .. count .. " parts + Lighting to S" .. agState.activeSlot, Color3.fromRGB(28, 128, 44))
 		agState.isBusy = false
 	end)
 
@@ -3398,6 +4439,7 @@ return function(ctx)
 		local msg, err = withF3X(true, true, function(ep)
 			return Engine.restoreMap(ep)
 		end)
+		restoreLightingLocally(true)
 		UI.updateStatus(msg or err, msg and Color3.fromRGB(28, 128, 44) or SMILE.AccentRed)
 		agState.isBusy = false
 	end)
@@ -3450,7 +4492,14 @@ return function(ctx)
 		agState.autoLockAfterRestore = on
 	end)
 
-	local CleanManagedBtn = makeAGButton(agMapPage, "CLEAR PADS & CAGES", false, SMILE.BevelMid, 9, 28)
+	local RestoreEnvBtn = makeAGButton(agMapPage, "RESTORE LIGHTING & MUTE AUDIO", false, SMILE.InfoBlue, 9, 28)
+	RestoreEnvBtn.Activated:Connect(function()
+		local f = restoreLightingLocally(false)
+		local m = Engine.muteUnauthorizedSounds(true)
+		UI.updateStatus(("Lighting:%d Muted:%d"):format(f, m), Color3.fromRGB(28, 128, 44))
+	end)
+
+	local CleanManagedBtn = makeAGButton(agMapPage, "CLEAR PADS & CAGES", false, SMILE.BevelMid, 10, 28)
 	CleanManagedBtn.Activated:Connect(function()
 		if agState.isBusy then return end
 		agState.isBusy = true
@@ -3477,6 +4526,18 @@ return function(ctx)
 	ResetThreatsBtn.Position = UDim2.new(0.55, 4, 0, 0)
 
 	local radarCards = {}
+
+	local function formatVectorTags(uid)
+		local v = agState.threatVectors[uid]
+		if not v then return "" end
+		local out = ""
+		if (v.ADMIN or 0) > 0 then out ..= " [HD]" end
+		if (v.DECAL or 0) > 0 then out ..= " [DECAL]" end
+		if (v.MESH or 0) > 0 then out ..= " [MESH]" end
+		if (v.FX or 0) > 0 then out ..= " [FX]" end
+		if (v.FLING or 0) > 0 then out ..= " [FLING]" end
+		return out
+	end
 
 	function UI.refreshRadar()
 		for _, card in ipairs(radarCards) do
@@ -3548,6 +4609,7 @@ return function(ctx)
 			nameLbl.TextSize = 10
 			local tag = equipped and " [F3X HELD]" or (hasF3X and " [F3X]" or "")
 			if hasUK then tag ..= " [UK]" end
+			tag ..= formatVectorTags(plr.UserId)
 			if score > 0 then tag ..= (" [T:%d]"):format(score) end
 			if isWL then tag ..= " [WL]" end
 			if isBL then tag ..= " [BL]" end
@@ -3606,6 +4668,7 @@ return function(ctx)
 				if agState.whitelist[plr.UserId] then
 					agState.blacklist[plr.UserId] = nil
 					agState.threatScores[plr.UserId] = 0
+					agState.threatVectors[plr.UserId] = nil
 				end
 				Engine.logEvent((agState.whitelist[plr.UserId] and "Whitelisted " or "Removed WL ") .. plr.Name, "INFO")
 				UI.refreshRadar()
@@ -3673,6 +4736,7 @@ return function(ctx)
 
 			miniBtn(row2, 0.333, "CLR T", false, SMILE.TextMutedDark, function()
 				agState.threatScores[plr.UserId] = 0
+				agState.threatVectors[plr.UserId] = nil
 				UI.refreshRadar()
 			end)
 		end
@@ -3681,11 +4745,12 @@ return function(ctx)
 	RefreshRadarBtn.Activated:Connect(UI.refreshRadar)
 	ResetThreatsBtn.Activated:Connect(function()
 		table.clear(agState.threatScores)
+		table.clear(agState.threatVectors)
 		UI.refreshRadar()
 		UI.updateStatus("Cleared all threat scores", SMILE.TextDark)
 	end)
 
-	--// LOGS TAB (CRT Terminal Output matching loader.lua LogBox)
+	--// LOGS TAB
 	local LogHeaderRow = Instance.new("Frame")
 	LogHeaderRow.Size = UDim2.new(1, 0, 0, 28)
 	LogHeaderRow.BackgroundTransparency = 1
@@ -3721,6 +4786,7 @@ return function(ctx)
 		WARN = SMILE.AccentGold,
 		SHIELD = SMILE.InfoBlue,
 		COUNTER = SMILE.AccentRed,
+		ADMIN = Color3.fromRGB(224, 128, 255),
 	}
 
 	function Engine.logEvent(message, level)
@@ -3764,6 +4830,7 @@ return function(ctx)
 	ResetStatsBtn.Activated:Connect(function()
 		agState.threatsBlocked = 0
 		agState.restoresPerformed = 0
+		agState.adminBlocked = 0
 		UI.updateTelemetry()
 		UI.updateStatus("Counters reset", SMILE.TextDark)
 	end)
@@ -3772,7 +4839,8 @@ return function(ctx)
 		local snap = getActiveSnapshot()
 		local snapStr = snap and ("S" .. agState.activeSlot .. ":" .. snap.count .. "p") or ("S" .. agState.activeSlot .. ":EMPTY")
 		local guardStr = agState.liveGuard and " | GUARD" or ""
-		AGTelemetry.Text = ("%s | BLK:%d | %s%s"):format(snapStr, agState.threatsBlocked, getFilterMode():upper(), guardStr)
+		local hdStr = (agState.adminBlocked > 0) and (" | HD:" .. agState.adminBlocked) or ""
+		AGTelemetry.Text = ("%s | BLK:%d%s | %s%s"):format(snapStr, agState.threatsBlocked, hdStr, getFilterMode():upper(), guardStr)
 	end
 
 	function UI.updateStatus(msg, color)
@@ -3780,7 +4848,7 @@ return function(ctx)
 		AGStatus.TextColor3 = color or SMILE.TextMutedDark
 	end
 
-	--// Smooth Open / Close / Minimize (matching loader.lua)
+	--// Smooth Open / Close / Minimize
 	local agPositionedOnce = false
 	local function setAntiGriefOpen(open)
 		agState.windowOpen = open == true
@@ -3867,7 +4935,7 @@ return function(ctx)
 		end
 	end)
 
-	Engine.logEvent("Sentinel Ultra subsystem online", "INFO")
+	Engine.logEvent("Sentinel Ultra MAX online (Guard + Decal/FX + HD Shield)", "INFO")
 	UI.updateTelemetry()
 
 	importExistingCoreRigParts()
@@ -3878,7 +4946,7 @@ return function(ctx)
 			local count = Engine.takeSnapshot(1, true)
 			if count > 0 then
 				Engine.logEvent("Auto-baseline S1 (" .. count .. " parts)", "INFO")
-				UI.updateStatus("Auto-backed up " .. count .. "p to S1", Color3.fromRGB(28, 128, 44))
+				UI.updateStatus("Armed: S1 (" .. count .. "p)", Color3.fromRGB(28, 128, 44))
 			end
 		end)
 	end
@@ -3901,6 +4969,10 @@ return function(ctx)
 		end
 		clearCharWatchConns()
 		clearPartWatchers()
+		for _, conn in pairs(Runtime.foreignWatchConns) do
+			pcall(function() conn:Disconnect() end)
+		end
+		table.clear(Runtime.foreignWatchConns)
 		for _, conn in ipairs(agConnections) do
 			pcall(function() conn:Disconnect() end)
 		end
