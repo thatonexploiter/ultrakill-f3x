@@ -6,10 +6,12 @@ local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
 
 local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
 local BASE_URL = "https://raw.githubusercontent.com/thatonexploiter/ultrakill-f3x/main/"
+local REPO_URL = "https://github.com/thatonexploiter/ultrakill-f3x"
 
 -- ============================================================================
 -- CLEANUP PREVIOUS TERMINAL INSTANCE IF RE-EXECUTED
@@ -83,6 +85,7 @@ local TIPS = {
 	"MANKIND IS DEAD. BLOOD IS FUEL. HELL IS FULL.",
 	"USE [REBUILD] IF YOUR CHARACTER RESPAWNS OR DESYNCS.",
 	"PRESS [X] AS MINOS PRIME TO UNLEASH PHASE 2.",
+	"PRESS [RIGHT SHIFT] ANYTIME TO HIDE OR RESTORE THE TERMINAL.",
 }
 
 -- ============================================================================
@@ -168,13 +171,46 @@ if existing then
 end
 
 -- ============================================================================
--- LIFECYCLE & UI HELPERS (AUTHENTIC 3D BEVELS, GRADIENTS & SMILEY GLYPH)
+-- LIFECYCLE, SFX ENGINE & UI HELPERS
 -- ============================================================================
 local terminalAlive = true
 local connections = {}
+local sfxInstances = {}
+local sfxEnabled = true
+
 local function trackConn(conn)
 	table.insert(connections, conn)
 	return conn
+end
+
+local SFX_PRESETS = {
+	hover = { id = "rbxasset://sounds/switch.wav", volume = 0.14, pitch = 1.45 },
+	click = { id = "rbxasset://sounds/clickfast.wav", volume = 0.32, pitch = 1.05 },
+	bootTick = { id = "rbxasset://sounds/switch.wav", volume = 0.22, pitch = 0.92 },
+	bootDone = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.35, pitch = 1.0 },
+	deploy = { id = "rbxasset://sounds/electronicpingshort.wav", volume = 0.42, pitch = 1.18 },
+	warn = { id = "rbxasset://sounds/uuhhh.mp3", volume = 0.28, pitch = 1.15 },
+}
+
+local function playSfx(kind)
+	if not terminalAlive or not sfxEnabled then return end
+	local preset = SFX_PRESETS[kind]
+	if not preset then return end
+
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = preset.id
+		s.Volume = preset.volume
+		s.PlaybackSpeed = preset.pitch
+		s.Parent = SoundService
+		table.insert(sfxInstances, s)
+		SoundService:PlayLocalSound(s)
+		task.delay(1.5, function()
+			if s and s.Parent then
+				s:Destroy()
+			end
+		end)
+	end)
 end
 
 local function createBevel(parent, inset, thickness)
@@ -228,6 +264,34 @@ local function addOutline(parent, color, thickness)
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = parent
 	return s
+end
+
+-- Subtle non-blocking CRT scanline overlay for dark inset panels
+local function addScanlines(parent, size, pos, zIndex, maxLines)
+	local holder = Instance.new("Frame")
+	holder.Name = "ScanlineOverlay"
+	holder.Size = size or UDim2.fromScale(1, 1)
+	holder.Position = pos or UDim2.fromOffset(0, 0)
+	holder.BackgroundTransparency = 1
+	holder.ClipsDescendants = true
+	holder.Active = false
+	holder.ZIndex = zIndex or (parent.ZIndex + 4)
+	holder.Parent = parent
+
+	local count = maxLines or 64
+	for i = 0, count - 1 do
+		local line = Instance.new("Frame")
+		line.Size = UDim2.new(1, 0, 0, 1)
+		line.Position = UDim2.fromOffset(0, i * 4)
+		line.BackgroundColor3 = Color3.new(0, 0, 0)
+		line.BackgroundTransparency = 0.84
+		line.BorderSizePixel = 0
+		line.Active = false
+		line.ZIndex = holder.ZIndex
+		line.Parent = holder
+	end
+
+	return holder
 end
 
 -- Pixel-built SmileOS ":)" face icon so no external asset IDs can break
@@ -388,7 +452,7 @@ local MainScale = Instance.new("UIScale")
 MainScale.Scale = initialScale
 MainScale.Parent = MainFrame
 
-local mainBevel = createBevel(MainFrame, false, 2)
+createBevel(MainFrame, false, 2)
 addOutline(MainFrame, SMILE.BorderOuter, 1)
 
 trackConn(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
@@ -456,6 +520,7 @@ local function makeCaptionButton(text, posOffset, isClose)
 
 	btn.MouseButton1Down:Connect(function()
 		bev.setPressed(true)
+		playSfx("click")
 	end)
 	btn.MouseButton1Up:Connect(function()
 		bev.setPressed(false)
@@ -479,7 +544,7 @@ Body.ZIndex = 2
 Body.Parent = MainFrame
 
 -- ============================================================================
--- BOOT SPLASH OVERLAY (PLAYS BRIEFLY ON STARTUP)
+-- BOOT SPLASH OVERLAY (STEPPED RETRO BOOT SEQUENCE)
 -- ============================================================================
 local BootSplash = Instance.new("Frame")
 BootSplash.Name = "BootSplash"
@@ -489,6 +554,8 @@ BootSplash.BackgroundColor3 = SMILE.InsetDark
 BootSplash.BorderSizePixel = 0
 BootSplash.ZIndex = 30
 BootSplash.Parent = MainFrame
+
+local bootScanlines = addScanlines(BootSplash, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 33, 98)
 
 local bootLogo = createSmileyIcon(BootSplash, 44, UDim2.new(0.5, -22, 0.28, -22), SMILE.WinFace, SMILE.AccentRed)
 bootLogo.ZIndex = 31
@@ -537,6 +604,7 @@ BootBarFill.Parent = BootBarTrack
 -- ============================================================================
 local function showStartupNotice()
 	if not terminalAlive or not ScreenGui or not ScreenGui.Parent then return end
+	if ScreenGui:FindFirstChild("SkidWarningNotice") then return end
 
 	local NOTICE_W, NOTICE_H = 400, 224
 	local function computeNoticeScale()
@@ -635,7 +703,10 @@ local function showStartupNotice()
 	local xBev = createBevel(NoticeCloseX, false, 1)
 	addOutline(NoticeCloseX, SMILE.BorderOuter, 1)
 
-	NoticeCloseX.MouseButton1Down:Connect(function() xBev.setPressed(true) end)
+	NoticeCloseX.MouseButton1Down:Connect(function()
+		xBev.setPressed(true)
+		playSfx("click")
+	end)
 	NoticeCloseX.MouseButton1Up:Connect(function() xBev.setPressed(false) end)
 	NoticeCloseX.MouseLeave:Connect(function() xBev.setPressed(false) end)
 
@@ -650,6 +721,7 @@ local function showStartupNotice()
 	NoticeWell.ZIndex = 62
 	NoticeWell.Parent = NoticeFrame
 	createBevel(NoticeWell, true, 2)
+	addScanlines(NoticeWell, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 64, 34)
 
 	local NoticeBodyText = Instance.new("TextLabel")
 	NoticeBodyText.Size = UDim2.new(1, -18, 0, 82)
@@ -710,6 +782,7 @@ local function showStartupNotice()
 	OkInner.Parent = OkBtn
 
 	OkBtn.MouseEnter:Connect(function()
+		playSfx("hover")
 		TweenService:Create(OkBtn, TweenInfo.new(0.1), { BackgroundColor3 = okHoverCol }):Play()
 	end)
 	OkBtn.MouseLeave:Connect(function()
@@ -720,13 +793,14 @@ local function showStartupNotice()
 	OkBtn.MouseButton1Down:Connect(function()
 		okBev.setPressed(true)
 		OkInner.Position = UDim2.fromOffset(1, 1)
+		playSfx("click")
 	end)
 	OkBtn.MouseButton1Up:Connect(function()
 		okBev.setPressed(false)
 		OkInner.Position = UDim2.fromOffset(0, 0)
 	end)
 
-	-- Opening animation
+	playSfx("warn")
 	TweenService:Create(NoticeFrame, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Size = UDim2.fromOffset(NOTICE_W, NOTICE_H),
 	}):Play()
@@ -801,6 +875,13 @@ SideHeader.Text = "MACHINES"
 SideHeader.ZIndex = 5
 SideHeader.Parent = SideBanner
 
+local unlockedCount = 0
+for _, c in ipairs(CHARACTERS) do
+	if c.unlocked then
+		unlockedCount += 1
+	end
+end
+
 local SideCountLbl = Instance.new("TextLabel")
 SideCountLbl.Size = UDim2.new(1, -8, 1, 0)
 SideCountLbl.BackgroundTransparency = 1
@@ -808,7 +889,7 @@ SideCountLbl.Font = Enum.Font.Code
 SideCountLbl.TextSize = 11
 SideCountLbl.TextColor3 = SMILE.AccentGold
 SideCountLbl.TextXAlignment = Enum.TextXAlignment.Right
-SideCountLbl.Text = "4 MODS"
+SideCountLbl.Text = string.format("%d/%d RDY", unlockedCount, #CHARACTERS)
 SideCountLbl.ZIndex = 5
 SideCountLbl.Parent = SideBanner
 
@@ -889,6 +970,7 @@ InfoWindow.BorderSizePixel = 0
 InfoWindow.ZIndex = 4
 InfoWindow.Parent = RightArea
 createBevel(InfoWindow, true, 2)
+addScanlines(InfoWindow, UDim2.new(1, -4, 1, -26), UDim2.fromOffset(2, 24), 4, 30)
 
 local InfoHeader = Instance.new("Frame")
 InfoHeader.Size = UDim2.new(1, -4, 0, 22)
@@ -978,16 +1060,15 @@ local function makeSmileActionButton(parent, text, size, pos, isPrimary, accentT
 	local baseCol = isPrimary and SMILE.BtnPressedRed or SMILE.BtnFace
 	local hoverCol = isPrimary and Color3.fromRGB(205, 40, 40) or SMILE.BtnHover
 	local txtCol = isPrimary and SMILE.TextLight or (accentTextColor or SMILE.TextDark)
+	local disabledCol = SMILE.BtnLocked
+	local disabledTxt = SMILE.TextMutedDark
 
 	local btn = Instance.new("TextButton")
 	btn.Size = size
 	btn.Position = pos
 	btn.BackgroundColor3 = baseCol
 	btn.BorderSizePixel = 0
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 12
-	btn.TextColor3 = txtCol
-	btn.Text = text
+	btn.Text = ""
 	btn.AutoButtonColor = false
 	btn.ZIndex = 6
 	btn.Parent = parent
@@ -1006,31 +1087,52 @@ local function makeSmileActionButton(parent, text, size, pos, isPrimary, accentT
 	inner.Text = text
 	inner.ZIndex = 8
 	inner.Parent = btn
-	btn.Text = ""
+
+	local isEnabled = true
 
 	btn.MouseEnter:Connect(function()
+		if not isEnabled then return end
+		playSfx("hover")
 		TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundColor3 = hoverCol }):Play()
 	end)
 	btn.MouseLeave:Connect(function()
 		bev.setPressed(false)
 		inner.Position = textLabelPos
-		TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundColor3 = baseCol }):Play()
+		TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundColor3 = isEnabled and baseCol or disabledCol }):Play()
 	end)
 	btn.MouseButton1Down:Connect(function()
+		if not isEnabled then return end
 		bev.setPressed(true)
 		inner.Position = UDim2.fromOffset(1, 1)
+		playSfx("click")
 	end)
 	btn.MouseButton1Up:Connect(function()
 		bev.setPressed(false)
 		inner.Position = textLabelPos
 	end)
 
-	return btn
+	return {
+		btn = btn,
+		setEnabled = function(enabled)
+			isEnabled = enabled
+			btn.Active = enabled
+			btn.BackgroundColor3 = enabled and baseCol or disabledCol
+			inner.TextColor3 = enabled and txtCol or disabledTxt
+			if not enabled then
+				bev.setPressed(false)
+				inner.Position = textLabelPos
+			end
+		end,
+	}
 end
 
-local DeployBtn = makeSmileActionButton(ActionRow, "DEPLOY", UDim2.new(0.40, -4, 1, 0), UDim2.fromScale(0, 0), true)
-local RebuildBtn = makeSmileActionButton(ActionRow, "REBUILD", UDim2.new(0.32, -4, 1, 0), UDim2.new(0.40, 2, 0, 0), false)
-local UnloadBtn = makeSmileActionButton(ActionRow, "UNLOAD", UDim2.new(0.28, 0, 1, 0), UDim2.new(0.72, 4, 0, 0), false, SMILE.TextMutedDark)
+local DeployAction = makeSmileActionButton(ActionRow, "DEPLOY", UDim2.new(0.40, -4, 1, 0), UDim2.fromScale(0, 0), true)
+local RebuildAction = makeSmileActionButton(ActionRow, "REBUILD", UDim2.new(0.32, -4, 1, 0), UDim2.new(0.40, 2, 0, 0), false)
+local UnloadAction = makeSmileActionButton(ActionRow, "UNLOAD", UDim2.new(0.28, 0, 1, 0), UDim2.new(0.72, 4, 0, 0), false, SMILE.TextMutedDark)
+
+local DeployBtn = DeployAction.btn
+local RebuildBtn = RebuildAction.btn
+local UnloadBtn = UnloadAction.btn
 
 -- Terminal Output Box (Inset OS Log Well)
 local LogHeaderBar = Instance.new("Frame")
@@ -1043,7 +1145,7 @@ LogHeaderBar.Parent = RightArea
 createBevel(LogHeaderBar, false, 1)
 
 local LogHeader = Instance.new("TextLabel")
-LogHeader.Size = UDim2.new(1, -10, 1, 0)
+LogHeader.Size = UDim2.new(0.6, -10, 1, 0)
 LogHeader.Position = UDim2.fromOffset(6, 0)
 LogHeader.BackgroundTransparency = 1
 LogHeader.Font = Enum.Font.GothamBold
@@ -1053,6 +1155,18 @@ LogHeader.TextXAlignment = Enum.TextXAlignment.Left
 LogHeader.Text = "SYSTEM OUTPUT"
 LogHeader.ZIndex = 5
 LogHeader.Parent = LogHeaderBar
+
+local F3XHeaderBadge = Instance.new("TextLabel")
+F3XHeaderBadge.Size = UDim2.new(0.4, -6, 1, 0)
+F3XHeaderBadge.Position = UDim2.new(0.6, 0, 0, 0)
+F3XHeaderBadge.BackgroundTransparency = 1
+F3XHeaderBadge.Font = Enum.Font.Code
+F3XHeaderBadge.TextSize = 10
+F3XHeaderBadge.TextColor3 = SMILE.TextMutedDark
+F3XHeaderBadge.TextXAlignment = Enum.TextXAlignment.Right
+F3XHeaderBadge.Text = "F3X: SCANNING"
+F3XHeaderBadge.ZIndex = 5
+F3XHeaderBadge.Parent = LogHeaderBar
 
 local LogBox = Instance.new("ScrollingFrame")
 LogBox.Size = UDim2.new(1, 0, 1, -228)
@@ -1067,8 +1181,12 @@ LogBox.ZIndex = 4
 LogBox.Parent = RightArea
 createBevel(LogBox, true, 2)
 
+-- Non-blocking CRT scanline overlay anchored over LogBox
+addScanlines(RightArea, UDim2.new(1, -4, 1, -232), UDim2.fromOffset(2, 173), 6, 36)
+
 local LogLayout = Instance.new("UIListLayout")
 LogLayout.Padding = UDim.new(0, 2)
+LogLayout.SortOrder = Enum.SortOrder.LayoutOrder
 LogLayout.Parent = LogBox
 
 local LogPad = Instance.new("UIPadding")
@@ -1077,6 +1195,20 @@ LogPad.PaddingBottom = UDim.new(0, 5)
 LogPad.PaddingLeft = UDim.new(0, 7)
 LogPad.PaddingRight = UDim.new(0, 7)
 LogPad.Parent = LogBox
+
+-- Blinking terminal cursor always pinned at the bottom of SYSTEM OUTPUT
+local LogCursor = Instance.new("TextLabel")
+LogCursor.Name = "TerminalCursor"
+LogCursor.LayoutOrder = 999999
+LogCursor.Size = UDim2.new(1, 0, 0, 13)
+LogCursor.BackgroundTransparency = 1
+LogCursor.Font = Enum.Font.Code
+LogCursor.TextSize = 11
+LogCursor.TextColor3 = SMILE.SuccessGreen
+LogCursor.TextXAlignment = Enum.TextXAlignment.Left
+LogCursor.Text = "> _"
+LogCursor.ZIndex = 5
+LogCursor.Parent = LogBox
 
 -- Signature SmileOS 2.0 "Tip of the Day" Inset Box
 local TipPanel = Instance.new("Frame")
@@ -1135,7 +1267,7 @@ TipBar.ZIndex = 5
 TipBar.Parent = TipPanel
 
 -- ============================================================================
--- BOTTOM SMILEOS 2.0 TASKBAR
+-- BOTTOM SMILEOS 2.0 TASKBAR & START MENU
 -- ============================================================================
 local Taskbar = Instance.new("Frame")
 Taskbar.Name = "Taskbar"
@@ -1174,7 +1306,7 @@ StartLabel.ZIndex = 7
 StartLabel.Parent = StartBtn
 
 local TaskTermPill = Instance.new("Frame")
-TaskTermPill.Size = UDim2.fromOffset(128, 20)
+TaskTermPill.Size = UDim2.fromOffset(118, 20)
 TaskTermPill.Position = UDim2.fromOffset(104, 3)
 TaskTermPill.BackgroundColor3 = SMILE.WinFaceAlt
 TaskTermPill.BorderSizePixel = 0
@@ -1195,16 +1327,33 @@ TaskTermLabel.ZIndex = 7
 TaskTermLabel.Parent = TaskTermPill
 
 local TaskStatusLabel = Instance.new("TextLabel")
-TaskStatusLabel.Size = UDim2.new(1, -310, 0, 20)
-TaskStatusLabel.Position = UDim2.fromOffset(238, 3)
+TaskStatusLabel.Size = UDim2.new(1, -366, 0, 20)
+TaskStatusLabel.Position = UDim2.fromOffset(228, 3)
 TaskStatusLabel.BackgroundTransparency = 1
 TaskStatusLabel.Font = Enum.Font.Code
 TaskStatusLabel.TextSize = 10
 TaskStatusLabel.TextColor3 = SMILE.TextMutedDark
 TaskStatusLabel.TextXAlignment = Enum.TextXAlignment.Left
-TaskStatusLabel.Text = "STATUS: READY"
+TaskStatusLabel.TextTruncate = Enum.TextTruncate.AtEnd
+TaskStatusLabel.Text = "READY [RSHIFT]"
 TaskStatusLabel.ZIndex = 6
 TaskStatusLabel.Parent = Taskbar
+
+local SfxBtn = Instance.new("TextButton")
+SfxBtn.Name = "SfxToggleBtn"
+SfxBtn.Size = UDim2.fromOffset(58, 20)
+SfxBtn.Position = UDim2.new(1, -131, 0, 3)
+SfxBtn.BackgroundColor3 = SMILE.BtnFace
+SfxBtn.BorderSizePixel = 0
+SfxBtn.Font = Enum.Font.Code
+SfxBtn.TextSize = 10
+SfxBtn.TextColor3 = SMILE.TextDark
+SfxBtn.Text = "SFX:ON"
+SfxBtn.AutoButtonColor = false
+SfxBtn.ZIndex = 6
+SfxBtn.Parent = Taskbar
+local sfxBev = createBevel(SfxBtn, false, 1)
+addOutline(SfxBtn, SMILE.BevelMid, 1)
 
 local ClockTray = Instance.new("Frame")
 ClockTray.Size = UDim2.fromOffset(66, 20)
@@ -1225,32 +1374,83 @@ ClockText.Text = os.date("%H:%M")
 ClockText.ZIndex = 7
 ClockText.Parent = ClockTray
 
-StartBtn.MouseButton1Down:Connect(function()
-	startBevel.setPressed(true)
-end)
-StartBtn.MouseButton1Up:Connect(function()
-	startBevel.setPressed(false)
-end)
-StartBtn.MouseLeave:Connect(function()
-	startBevel.setPressed(false)
-end)
-StartBtn.Activated:Connect(function()
-	TipBar.Text = TIPS[math.random(1, #TIPS)]
-end)
+-- Classic SmileOS 2.0 Start Menu Popup (anchored inside MainFrame above StartBtn)
+local StartMenu = Instance.new("Frame")
+StartMenu.Name = "StartMenu"
+StartMenu.Size = UDim2.fromOffset(186, 198)
+StartMenu.Position = UDim2.new(0, 4, 1, -228)
+StartMenu.BackgroundColor3 = SMILE.WinFace
+StartMenu.BorderSizePixel = 0
+StartMenu.Visible = false
+StartMenu.Active = true
+StartMenu.ZIndex = 24
+StartMenu.Parent = MainFrame
+createBevel(StartMenu, false, 2)
+addOutline(StartMenu, SMILE.BorderOuter, 1)
+
+local StartMenuStrip = Instance.new("Frame")
+StartMenuStrip.Size = UDim2.new(0, 22, 1, -4)
+StartMenuStrip.Position = UDim2.fromOffset(2, 2)
+StartMenuStrip.BackgroundColor3 = SMILE.HeaderBot
+StartMenuStrip.BorderSizePixel = 0
+StartMenuStrip.ZIndex = 25
+StartMenuStrip.Parent = StartMenu
+
+local stripGrad = Instance.new("UIGradient")
+stripGrad.Rotation = 90
+stripGrad.Color = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, SMILE.HeaderTop),
+	ColorSequenceKeypoint.new(1, SMILE.InsetDark),
+})
+stripGrad.Parent = StartMenuStrip
+
+local StartMenuBrand = Instance.new("TextLabel")
+StartMenuBrand.Size = UDim2.fromOffset(160, 22)
+StartMenuBrand.Position = UDim2.new(0.5, -80, 0.5, -11)
+StartMenuBrand.Rotation = -90
+StartMenuBrand.BackgroundTransparency = 1
+StartMenuBrand.Font = Enum.Font.GothamBold
+StartMenuBrand.TextSize = 11
+StartMenuBrand.TextColor3 = SMILE.TextLight
+StartMenuBrand.Text = "SmileOS 2.0"
+StartMenuBrand.ZIndex = 26
+StartMenuBrand.Parent = StartMenuStrip
+
+local StartMenuList = Instance.new("Frame")
+StartMenuList.Size = UDim2.new(1, -28, 1, -8)
+StartMenuList.Position = UDim2.fromOffset(26, 4)
+StartMenuList.BackgroundTransparency = 1
+StartMenuList.ZIndex = 25
+StartMenuList.Parent = StartMenu
+
+local StartMenuLayout = Instance.new("UIListLayout")
+StartMenuLayout.Padding = UDim.new(0, 2)
+StartMenuLayout.Parent = StartMenuList
+
+local startMenuOpen = false
+local function setStartMenuOpen(open)
+	startMenuOpen = open
+	StartMenu.Visible = open
+	startBevel.setPressed(open)
+end
 
 -- ============================================================================
--- TERMINAL LOGGING & WINDOW CONTROLS
+-- TERMINAL LOGGING, F3X DIAGNOSTICS & WINDOW CONTROLS
 -- ============================================================================
+local logOrder = 0
+
 local function setStatus(text, color)
 	if TaskStatusLabel and TaskStatusLabel.Parent then
-		TaskStatusLabel.Text = "STATUS: " .. tostring(text)
+		TaskStatusLabel.Text = tostring(text) .. " [RSHIFT]"
 		TaskStatusLabel.TextColor3 = color or SMILE.TextMutedDark
 	end
 end
 
 local function logLine(msg, color)
 	if not LogBox or not LogBox.Parent then return end
+	logOrder += 1
 	local lbl = Instance.new("TextLabel")
+	lbl.LayoutOrder = logOrder
 	lbl.Size = UDim2.new(1, 0, 0, 0)
 	lbl.AutomaticSize = Enum.AutomaticSize.Y
 	lbl.BackgroundTransparency = 1
@@ -1275,10 +1475,82 @@ local function logLine(msg, color)
 	end)
 end
 
+local function findF3XTool()
+	local containers = {}
+	if LocalPlayer.Character then
+		table.insert(containers, LocalPlayer.Character)
+	end
+	local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+	if bp then
+		table.insert(containers, bp)
+	end
+
+	for _, container in ipairs(containers) do
+		for _, child in ipairs(container:GetChildren()) do
+			if child:IsA("Tool") then
+				local syncApi = child:FindFirstChild("SyncAPI")
+				if syncApi and syncApi:FindFirstChild("ServerEndpoint") then
+					return child, container.Name
+				end
+				if child.Name == "Building Tools" then
+					return child, container.Name
+				end
+			end
+		end
+	end
+	return nil, nil
+end
+
+local function checkF3XStatus(verbose)
+	local tool, location = findF3XTool()
+	if tool then
+		F3XHeaderBadge.Text = "F3X: OK (" .. string.upper(location) .. ")"
+		F3XHeaderBadge.TextColor3 = Color3.fromRGB(28, 128, 44)
+		if verbose then
+			logLine("F3X SyncAPI detected in " .. location .. " (" .. tool.Name .. ").", SMILE.SuccessGreen)
+		end
+		return true
+	else
+		F3XHeaderBadge.Text = "F3X: NOT FOUND"
+		F3XHeaderBadge.TextColor3 = SMILE.AccentRed
+		if verbose then
+			logLine("WARNING: Building Tools (SyncAPI) not found in Backpack or Character.", SMILE.AccentGold)
+		end
+		return false
+	end
+end
+
+local function updateSfxVisual()
+	SfxBtn.Text = sfxEnabled and "SFX:ON" or "SFX:OFF"
+	SfxBtn.TextColor3 = sfxEnabled and SMILE.TextDark or SMILE.TextMutedDark
+	sfxBev.setPressed(not sfxEnabled)
+end
+
+SfxBtn.MouseButton1Down:Connect(function()
+	sfxBev.setPressed(true)
+end)
+SfxBtn.MouseButton1Up:Connect(function()
+	sfxBev.setPressed(not sfxEnabled)
+end)
+SfxBtn.Activated:Connect(function()
+	sfxEnabled = not sfxEnabled
+	updateSfxVisual()
+	if sfxEnabled then
+		playSfx("click")
+	end
+	logLine("Terminal SFX " .. (sfxEnabled and "ENABLED." or "MUTED."), SMILE.TextMutedLight)
+end)
+
+StartBtn.Activated:Connect(function()
+	playSfx("click")
+	setStartMenuOpen(not startMenuOpen)
+end)
+
 makeDraggable(TitleBar, MainFrame, ScreenGui)
 
 local minimized = false
 MinBtn.Activated:Connect(function()
+	setStartMenuOpen(false)
 	minimized = not minimized
 	if not minimized then
 		Body.Visible = true
@@ -1300,15 +1572,53 @@ MinBtn.Activated:Connect(function()
 	MinBtn.Text = minimized and "+" or "_"
 end)
 
+-- RightShift toggle to hide/show Terminal without closing active rigs
+trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if not terminalAlive or gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.RightShift then
+		setStartMenuOpen(false)
+		MainFrame.Visible = not MainFrame.Visible
+		playSfx("click")
+	elseif input.UserInputType == Enum.UserInputType.MouseButton1 and startMenuOpen then
+		-- Close Start Menu if clicking elsewhere on screen
+		task.defer(function()
+			if not terminalAlive or not startMenuOpen then return end
+			local pos = UserInputService:GetMouseLocation()
+			local menuPos = StartMenu.AbsolutePosition
+			local menuSize = StartMenu.AbsoluteSize
+			local btnPos = StartBtn.AbsolutePosition
+			local btnSize = StartBtn.AbsoluteSize
+			local inMenu = pos.X >= menuPos.X and pos.X <= menuPos.X + menuSize.X and pos.Y >= menuPos.Y and pos.Y <= menuPos.Y + menuSize.Y
+			local inStart = pos.X >= btnPos.X and pos.X <= btnPos.X + btnSize.X and pos.Y >= btnPos.Y and pos.Y <= btnPos.Y + btnSize.Y
+			if not inMenu and not inStart then
+				setStartMenuOpen(false)
+			end
+		end)
+	end
+end))
+
 -- ============================================================================
 -- REMOTE MODULE FETCHER & ANTI-GRIEF BRIDGE
 -- ============================================================================
 local activeController = nil
+local activeCharId = nil
 local agController = nil
 local agLoading = false
 local agWindowOpen = false
 local isBusy = false
 local selectedChar = CHARACTERS[1]
+local sideButtons = {}
+
+local function refreshRigStateUI()
+	local hasActiveRig = (activeController ~= nil) or (activeCharId ~= nil)
+	RebuildAction.setEnabled(hasActiveRig)
+	UnloadAction.setEnabled(hasActiveRig)
+
+	for _, entry in ipairs(sideButtons) do
+		local isRunning = (activeCharId ~= nil and entry.data.id == activeCharId)
+		entry.liveBadge.Visible = isRunning
+	end
+end
 
 local function fetchAndCompile(relPath)
 	local cacheBuster = HttpService:GenerateGUID(false) .. "_" .. tostring(math.floor(os.clock() * 1000))
@@ -1433,6 +1743,7 @@ end
 
 AntiGriefBtn.MouseEnter:Connect(function()
 	if not agWindowOpen then
+		playSfx("hover")
 		TweenService:Create(AntiGriefBtn, TweenInfo.new(0.1), { BackgroundColor3 = SMILE.BtnHover }):Play()
 	end
 end)
@@ -1444,6 +1755,7 @@ AntiGriefBtn.MouseLeave:Connect(function()
 end)
 
 AntiGriefBtn.Activated:Connect(function()
+	playSfx("click")
 	if type(agController) == "table" and type(agController.toggle) == "function" then
 		agController.toggle()
 	elseif agLoading then
@@ -1483,6 +1795,7 @@ local function cleanupActiveRig()
 		cleaned += 1
 	end
 	activeController = nil
+	activeCharId = nil
 
 	for _, store in ipairs({ env, _G }) do
 		if type(store.ULTRAKILL_F3X) == "table" and type(store.ULTRAKILL_F3X.cleanup) == "function" then
@@ -1513,6 +1826,7 @@ local function cleanupActiveRig()
 	end
 
 	clearProtectedRig()
+	refreshRigStateUI()
 
 	if cleaned > 0 then
 		logLine("Cleaned previous rig (" .. cleaned .. " hook(s)).", SMILE.TextMutedLight)
@@ -1521,16 +1835,19 @@ end
 
 local function deployCharacter(charData)
 	if isBusy then
+		playSfx("warn")
 		logLine("Terminal busy. Wait for current operation.", SMILE.AccentGold)
 		return
 	end
 	if not charData.unlocked or not charData.path then
+		playSfx("warn")
 		logLine(charData.name .. " is locked / not yet deployed.", SMILE.AccentGold)
 		return
 	end
 
 	isBusy = true
 	setStatus("DEPLOYING " .. charData.name, SMILE.HeaderBot)
+	checkF3XStatus(true)
 	markRigDeployGrace(4.5)
 	cleanupActiveRig()
 
@@ -1550,6 +1867,7 @@ local function deployCharacter(charData)
 
 	local charFn, charErr = fetchAndCompile(charData.path)
 	if not charFn then
+		playSfx("warn")
 		logLine(tostring(charErr), SMILE.AccentRed)
 		setStatus("FETCH ERROR", SMILE.AccentRed)
 		isBusy = false
@@ -1558,6 +1876,7 @@ local function deployCharacter(charData)
 
 	local okMod, charModule = pcall(charFn)
 	if not okMod then
+		playSfx("warn")
 		logLine("Error loading " .. charData.path .. ": " .. tostring(charModule), SMILE.AccentRed)
 		setStatus("LOAD ERROR", SMILE.AccentRed)
 		isBusy = false
@@ -1570,6 +1889,7 @@ local function deployCharacter(charData)
 		logLine("Initializing " .. charData.name .. "(Core)...", SMILE.TextMutedLight)
 		local okInit, initRes = pcall(charModule, Core)
 		if not okInit then
+			playSfx("warn")
 			logLine("Runtime error in " .. charData.path .. ": " .. tostring(initRes), SMILE.AccentRed)
 			setStatus("RUNTIME ERROR", SMILE.AccentRed)
 			isBusy = false
@@ -1579,6 +1899,7 @@ local function deployCharacter(charData)
 	elseif type(charModule) == "table" and type(charModule.init) == "function" then
 		local okInit, initRes = pcall(charModule.init, Core)
 		if not okInit then
+			playSfx("warn")
 			logLine("Init error in " .. charData.path .. ": " .. tostring(initRes), SMILE.AccentRed)
 			setStatus("INIT ERROR", SMILE.AccentRed)
 			isBusy = false
@@ -1588,24 +1909,35 @@ local function deployCharacter(charData)
 	end
 
 	activeController = result
+	activeCharId = charData.id
+	refreshRigStateUI()
+	playSfx("deploy")
 	logLine("DEPLOYED: " .. charData.name .. " ACTIVE.", SMILE.SuccessGreen)
 	setStatus(charData.name .. " ACTIVE", Color3.fromRGB(28, 128, 44))
 	isBusy = false
 end
 
 local function triggerRebuild()
+	if not activeController and not activeCharId then
+		playSfx("warn")
+		logLine("No active rig to rebuild.", SMILE.AccentGold)
+		return
+	end
+
 	markRigDeployGrace(3.5)
 	setStatus("REBUILDING...", SMILE.HeaderBot)
 	if type(activeController) == "table" and type(activeController.rebuild) == "function" then
 		local ok, err = pcall(activeController.rebuild)
+		playSfx(ok and "deploy" or "warn")
 		logLine(ok and "Rebuild triggered via controller." or ("Rebuild error: " .. tostring(err)), ok and SMILE.SuccessGreen or SMILE.AccentRed)
-		setStatus(ok and (selectedChar.name .. " ACTIVE") or "REBUILD ERROR", ok and Color3.fromRGB(28, 128, 44) or SMILE.AccentRed)
+		setStatus(ok and ((activeCharId and string.upper(activeCharId) or selectedChar.name) .. " ACTIVE") or "REBUILD ERROR", ok and Color3.fromRGB(28, 128, 44) or SMILE.AccentRed)
 		return
 	end
 
 	for _, store in ipairs({ env, _G }) do
 		if type(store.ULTRAKILL_F3X) == "table" and type(store.ULTRAKILL_F3X.rebuild) == "function" then
 			local ok, err = pcall(store.ULTRAKILL_F3X.rebuild)
+			playSfx(ok and "deploy" or "warn")
 			logLine(ok and "Rebuild triggered via ULTRAKILL_F3X." or ("Rebuild error: " .. tostring(err)), ok and SMILE.SuccessGreen or SMILE.AccentRed)
 			return
 		end
@@ -1615,6 +1947,7 @@ local function triggerRebuild()
 		local fn = getGlobalFn(globalName)
 		if fn then
 			local ok, err = pcall(fn)
+			playSfx(ok and "deploy" or "warn")
 			logLine(ok and ("Rebuild triggered (" .. globalName .. ").") or ("Rebuild error: " .. tostring(err)), ok and SMILE.SuccessGreen or SMILE.AccentRed)
 			return
 		end
@@ -1627,16 +1960,15 @@ local function triggerRebuild()
 end
 
 -- ============================================================================
--- POPULATE SIDEBAR & WIRE BUTTONS
+-- POPULATE SIDEBAR, START MENU & WIRE BUTTONS
 -- ============================================================================
-local sideButtons = {}
-
 local function selectCharacter(charData, skipFlash)
 	selectedChar = charData
 	SelectedTitle.Text = charData.name
 	CodeBadge.Text = charData.code or "MCH"
 	SelectedSub.Text = charData.subtitle
 	SelectedDesc.Text = charData.desc
+	DeployAction.setEnabled(charData.unlocked == true)
 
 	if not skipFlash then
 		SelectFlash.BackgroundTransparency = 0.72
@@ -1692,21 +2024,44 @@ for _, charData in ipairs(CHARACTERS) do
 	arrow.Parent = btn
 
 	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, -24, 1, 0)
+	lbl.Size = UDim2.new(1, -48, 1, 0)
 	lbl.Position = UDim2.fromOffset(19, 0)
 	lbl.BackgroundTransparency = 1
 	lbl.Font = Enum.Font.GothamBold
 	lbl.TextSize = 12
 	lbl.TextColor3 = charData.unlocked and SMILE.TextDark or SMILE.TextMutedDark
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
+	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.Text = charData.unlocked and charData.name or (charData.name .. " [LOCK]")
 	lbl.ZIndex = 6
 	lbl.Parent = btn
 
-	table.insert(sideButtons, { data = charData, btn = btn, bevel = bev, arrow = arrow, label = lbl })
+	local liveBadge = Instance.new("TextLabel")
+	liveBadge.Size = UDim2.fromOffset(26, 14)
+	liveBadge.Position = UDim2.new(1, -30, 0.5, -7)
+	liveBadge.BackgroundColor3 = SMILE.InsetDark
+	liveBadge.BorderSizePixel = 0
+	liveBadge.Font = Enum.Font.Code
+	liveBadge.TextSize = 9
+	liveBadge.TextColor3 = SMILE.SuccessGreen
+	liveBadge.Text = "ON"
+	liveBadge.Visible = false
+	liveBadge.ZIndex = 6
+	liveBadge.Parent = btn
+	addOutline(liveBadge, SMILE.SuccessGreen, 1)
+
+	table.insert(sideButtons, {
+		data = charData,
+		btn = btn,
+		bevel = bev,
+		arrow = arrow,
+		label = lbl,
+		liveBadge = liveBadge,
+	})
 
 	btn.MouseEnter:Connect(function()
 		if selectedChar.id ~= charData.id and charData.unlocked then
+			playSfx("hover")
 			TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundColor3 = SMILE.BtnHover }):Play()
 		end
 	end)
@@ -1718,6 +2073,7 @@ for _, charData in ipairs(CHARACTERS) do
 		end
 	end)
 	btn.Activated:Connect(function()
+		playSfx("click")
 		selectCharacter(charData, false)
 	end)
 end
@@ -1750,6 +2106,16 @@ local function fullTerminalCleanup()
 	end
 	table.clear(connections)
 	cleanupActiveRig()
+
+	for _, s in ipairs(sfxInstances) do
+		pcall(function()
+			if s and s.Parent then
+				s:Destroy()
+			end
+		end)
+	end
+	table.clear(sfxInstances)
+
 	if ScreenGui and ScreenGui.Parent then
 		ScreenGui:Destroy()
 	end
@@ -1758,15 +2124,88 @@ end
 env.ULTRAKILL_TERMINAL_CLEANUP = fullTerminalCleanup
 _G.ULTRAKILL_TERMINAL_CLEANUP = fullTerminalCleanup
 
-CloseBtn.Activated:Connect(function()
+local function shutdownTerminal()
+	setStartMenuOpen(false)
 	local tw = TweenService:Create(MainFrame, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 		Size = UDim2.fromOffset(FULL_WIDTH, 0),
 	})
 	tw.Completed:Connect(fullTerminalCleanup)
 	tw:Play()
+end
+
+CloseBtn.Activated:Connect(shutdownTerminal)
+
+-- Build Start Menu Entries
+local function addStartMenuItem(labelText, onClick, isDanger)
+	local item = Instance.new("TextButton")
+	item.Size = UDim2.new(1, 0, 0, 24)
+	item.BackgroundColor3 = SMILE.BtnFace
+	item.BorderSizePixel = 0
+	item.Font = Enum.Font.Code
+	item.TextSize = 11
+	item.TextColor3 = isDanger and SMILE.AccentRed or SMILE.TextDark
+	item.TextXAlignment = Enum.TextXAlignment.Left
+	item.Text = "  " .. labelText
+	item.AutoButtonColor = false
+	item.ZIndex = 26
+	item.Parent = StartMenuList
+
+	item.MouseEnter:Connect(function()
+		playSfx("hover")
+		item.BackgroundColor3 = SMILE.BtnPressedRed
+		item.TextColor3 = SMILE.TextLight
+	end)
+	item.MouseLeave:Connect(function()
+		item.BackgroundColor3 = SMILE.BtnFace
+		item.TextColor3 = isDanger and SMILE.AccentRed or SMILE.TextDark
+	end)
+	item.Activated:Connect(function()
+		playSfx("click")
+		setStartMenuOpen(false)
+		onClick()
+	end)
+end
+
+addStartMenuItem("Randomize Tip", function()
+	TipBar.Text = TIPS[math.random(1, #TIPS)]
+	logLine("Tip cycled.", SMILE.TextMutedLight)
 end)
 
--- Live taskbar clock loop
+addStartMenuItem("Re-scan F3X Tool", function()
+	checkF3XStatus(true)
+end)
+
+addStartMenuItem("Toggle SFX", function()
+	sfxEnabled = not sfxEnabled
+	updateSfxVisual()
+	logLine("Terminal SFX " .. (sfxEnabled and "ENABLED." or "MUTED."), SMILE.TextMutedLight)
+end)
+
+addStartMenuItem("Startup Notice", function()
+	showStartupNotice()
+end)
+
+addStartMenuItem("Copy GitHub URL", function()
+	local clipFn = setclipboard or toclipboard or (Clipboard and Clipboard.set)
+	if type(clipFn) == "function" then
+		local ok = pcall(clipFn, REPO_URL)
+		if ok then
+			logLine("Copied repo URL to clipboard.", SMILE.SuccessGreen)
+			return
+		end
+	end
+	logLine("Repo: " .. REPO_URL, SMILE.InfoBlue)
+end)
+
+addStartMenuItem("Hide [RightShift]", function()
+	MainFrame.Visible = false
+end)
+
+addStartMenuItem("Shutdown Terminal", function()
+	shutdownTerminal()
+end, true)
+
+-- Live taskbar clock + blinking CRT cursor loops
 task.spawn(function()
 	while terminalAlive do
 		if ClockText and ClockText.Parent then
@@ -1776,23 +2215,48 @@ task.spawn(function()
 	end
 end)
 
+task.spawn(function()
+	local blink = true
+	while terminalAlive do
+		if LogCursor and LogCursor.Parent then
+			LogCursor.Text = blink and "> _" or ">  "
+		end
+		blink = not blink
+		task.wait(0.45)
+	end
+end)
+
 -- ============================================================================
--- BOOT ANIMATION & INITIALIZATION
+-- STEPPED BOOT ANIMATION & INITIALIZATION
 -- ============================================================================
 selectCharacter(CHARACTERS[1], true)
-showStartupNotice()
+refreshRigStateUI()
+updateSfxVisual()
 
 task.spawn(function()
 	TweenService:Create(MainFrame, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
 		Size = UDim2.fromOffset(FULL_WIDTH, FULL_HEIGHT),
 	}):Play()
 
-	TweenService:Create(BootBarFill, TweenInfo.new(0.65, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = UDim2.new(1, -4, 1, -4),
-	}):Play()
+	local bootSteps = {
+		{ pct = 0.18, wait = 0.14, msg = "MOUNTING SMILEOS 2.0 KERNEL..." },
+		{ pct = 0.44, wait = 0.18, msg = "SCANNING BACKPACK FOR F3X SYNCAPI..." },
+		{ pct = 0.74, wait = 0.18, msg = "INDEXING MACHINE MODULES..." },
+		{ pct = 1.00, wait = 0.16, msg = "TERMINAL READY." },
+	}
 
-	task.wait(0.72)
+	for _, step in ipairs(bootSteps) do
+		if not terminalAlive then return end
+		BootSub.Text = step.msg
+		TweenService:Create(BootBarFill, TweenInfo.new(0.11, Enum.EasingStyle.Linear), {
+			Size = UDim2.new(step.pct, -4, 1, -4),
+		}):Play()
+		playSfx("bootTick")
+		task.wait(step.wait)
+	end
+
 	if not terminalAlive then return end
+	playSfx("bootDone")
 
 	local fadeSplash = TweenService:Create(BootSplash, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 		BackgroundTransparency = 1,
@@ -1811,8 +2275,13 @@ task.spawn(function()
 	end)
 	fadeSplash:Play()
 
-	logLine("SmileOS 2.0 Terminal ready.", SMILE.SuccessGreen)
-	logLine("Select a machine and press DEPLOY.", SMILE.TextMutedLight)
+	task.wait(0.24)
+	if not terminalAlive then return end
 
+	logLine("SmileOS 2.0 Terminal ready.", SMILE.SuccessGreen)
+	checkF3XStatus(true)
+	logLine("Select a machine and press DEPLOY. [RightShift] hides UI.", SMILE.TextMutedLight)
+
+	showStartupNotice()
 	loadAntiGrief(false)
 end)
