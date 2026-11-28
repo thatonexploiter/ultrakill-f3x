@@ -539,7 +539,9 @@ return function(ctx)
 		ForeignUKMaxSize = 18,
 		ForeignUKMaxBeamLength = 250,
 		ForeignUKMaxPartsPerPlayer = 260,
-		ForeignUKVerifyGrace = 0.28,
+		ForeignUKVerifyGrace = 2.5,
+		ForeignUKBuildGrace = 6.0,
+		ForeignUKMaxGraceQueue = 320,
 	}
 
 	local FILTER_MODES = { "Effects Only", "Smart Threats", "Strict Lockdown" }
@@ -584,6 +586,8 @@ return function(ctx)
 		scriptManagedParts = setmetatable({}, { __mode = "k" }),
 		protectedRigInstances = setmetatable({}, { __mode = "k" }),
 		foreignUKPartsByUid = {},
+		foreignPartBirthTime = setmetatable({}, { __mode = "k" }),
+		gracePendingCount = 0,
 		cagedPartsByUserId = {},
 		recentForeignBuffer = {},
 		tamperHits = setmetatable({}, { __mode = "k" }),
@@ -754,11 +758,29 @@ return function(ctx)
 			return false, nil
 		end
 
-		if not basePart.Anchored or basePart.AssemblyLinearVelocity.Magnitude > 25 then
+		if basePart.AssemblyLinearVelocity.Magnitude > 35 then
 			return false, nil
 		end
-		if basePart.CanCollide and basePart.Position.Y <= 10000 then
-			return false, nil
+
+		local now = os.clock()
+		local birth = Runtime.foreignPartBirthTime[basePart]
+		if not birth then
+			birth = now
+			Runtime.foreignPartBirthTime[basePart] = birth
+		end
+		local inBuildGrace = (now - birth) < AG_CONFIG.ForeignUKBuildGrace
+
+		if not inBuildGrace then
+			if not basePart.Anchored then
+				return false, nil
+			end
+			if basePart.CanCollide and basePart.Position.Y <= 10000 then
+				return false, nil
+			end
+		elseif basePart.CanCollide and basePart.Position.Y <= 10000 then
+			pcall(function()
+				basePart.CanCollide = false
+			end)
 		end
 
 		local bucket = Runtime.foreignUKPartsByUid[uid]
@@ -2178,13 +2200,13 @@ return function(ctx)
 		local sz = part.Size
 		local maxAxis = math.max(sz.X, sz.Y, sz.Z)
 		if maxAxis >= AG_CONFIG.GiantSizeThreshold then return true end
+		if part.Material == Enum.Material.Neon and maxAxis >= AG_CONFIG.FlashNeonSizeThreshold then
+			return true
+		end
 		local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 		if hrp then
 			local dist = (part.Position - hrp.Position).Magnitude
 			if (part:IsA("Seat") or part:IsA("VehicleSeat")) and dist <= AG_CONFIG.TrapCheckRadius then
-				return true
-			end
-			if dist <= 16 and part.CanCollide and part.Position.Y <= 10000 then
 				return true
 			end
 			if not part.Anchored and dist <= 22 and part.AssemblyLinearVelocity.Magnitude > 28 then
@@ -2254,22 +2276,47 @@ return function(ctx)
 		if Runtime.selfRestoringDepth > 0 or Runtime.scriptManagedParts[desc] or isOwnRigPart(desc) or isOwnCoreCharacterHelper(desc) then return end
 		if isProtectedWorldSystem(desc) then return end
 
-		-- Aguarda janela curta de replicacao para SetName/SyncCollision de outros usuarios ULTRAKILL, exceto ameacas imediatas
+		if desc:IsA("BasePart") and not Runtime.foreignPartBirthTime[desc] then
+			Runtime.foreignPartBirthTime[desc] = os.clock()
+		end
+
+		-- Aguarda janela de replicacao (SetName/SyncCollision/SyncAnchor) de outros usuarios ULTRAKILL antes de julgar partes normais
 		if agState.trustOtherUKRigs and not isVerifiedForeignUKPart(desc) then
 			local shouldDefer = false
-			if desc:IsA("BasePart") then
-				if not isPlayerCharacterDescendant(desc) and not isImmediateDangerPart(desc) then
-					shouldDefer = true
-				end
-			elseif FOREIGN_UK_ALLOWED_CHILD_CLASSES[desc.ClassName] then
-				local parentPart = desc:FindFirstAncestorWhichIsA("BasePart")
-				if parentPart and not isPlayerCharacterDescendant(parentPart) then
-					shouldDefer = true
+			if Runtime.gracePendingCount < AG_CONFIG.ForeignUKMaxGraceQueue then
+				if desc:IsA("BasePart") then
+					local snap = getActiveSnapshot()
+					if (not snap or not snap.parts[desc]) and not isPlayerCharacterDescendant(desc) and not isImmediateDangerPart(desc) then
+						shouldDefer = true
+						-- Previne colisao local temporaria perto de voce enquanto aguarda replicacao
+						if desc.CanCollide and desc.Position.Y <= 10000 and not isWhitelistedPlayerNearby(desc.Position, 22) then
+							pcall(function()
+								desc.CanCollide = false
+							end)
+						end
+						local nameConn
+						nameConn = desc:GetPropertyChangedSignal("Name"):Connect(function()
+							if not agAlive or not desc.Parent then
+								if nameConn then nameConn:Disconnect() end
+								return
+							end
+							if isVerifiedForeignUKPart(desc) then
+								if nameConn then nameConn:Disconnect() end
+							end
+						end)
+					end
+				elseif FOREIGN_UK_ALLOWED_CHILD_CLASSES[desc.ClassName] then
+					local parentPart = desc:FindFirstAncestorWhichIsA("BasePart")
+					if parentPart and not isPlayerCharacterDescendant(parentPart) then
+						shouldDefer = true
+					end
 				end
 			end
 
 			if shouldDefer then
+				Runtime.gracePendingCount += 1
 				task.delay(AG_CONFIG.ForeignUKVerifyGrace, function()
+					Runtime.gracePendingCount = math.max(0, Runtime.gracePendingCount - 1)
 					if agAlive and desc and desc.Parent and not isVerifiedForeignUKPart(desc) then
 						handleForeignSpawnCheck(desc)
 					end
