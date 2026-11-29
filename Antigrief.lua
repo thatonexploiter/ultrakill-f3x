@@ -705,7 +705,7 @@ return function(ctx)
 		charShield = true,
 		autoLockSelf = true,
 		autoLockAfterRestore = true,
-		autoEquipF3X = true,
+		autoEquipF3X = false,
 		autoCounter = false,
 		isBusy = false,
 		threatsBlocked = 0,
@@ -781,7 +781,7 @@ return function(ctx)
 	end
 
 	local function endRigDeployGrace()
-		agState.rigDeployGraceUntil = math.min(agState.rigDeployGraceUntil, os.clock() + 0.25)
+		agState.rigDeployGraceUntil = math.min(agState.rigDeployGraceUntil, os.clock() + 2.0)
 	end
 
 	local function isCoreHighSpeedAction()
@@ -837,25 +837,48 @@ return function(ctx)
 		return false, nil
 	end
 
+	local function isOwnCoreActive()
+		return env.ULTRAKILL_F3X ~= nil or _G.ULTRAKILL_F3X ~= nil
+	end
+
+	local function isOwnCoreCharacterHelper(inst)
+		if not inst then return false end
+		local name = inst.Name
+		if name == "UK_AntiGrav" or name == "UK_MoveAtt" or name == "F3XUK_NoCol"
+			or name == "F3XUltrakill_HitstopCC" or name == "F3X_Ultrakill_BGM"
+			or name == "F3XUltrakill_SFX" or name == "F3XV1_3DHUD_Folder" or name == "F3XUltrakill_3DHUD_Folder" then
+			return true
+		end
+		if name:sub(1, 6) == "F3XV1_" or name:sub(1, 13) == "F3XUltrakill_" then
+			return true
+		end
+		local cur = inst.Parent
+		while cur and cur ~= game do
+			if cur.Name == "F3XUltrakill_SFX" or cur.Name == "F3XV1_3DHUD_Folder" or cur.Name == "F3XUltrakill_3DHUD_Folder" then
+				return true
+			end
+			cur = cur.Parent
+		end
+		if inst:IsA("Sound") and name:sub(1, 3) == "UK_" then
+			return true
+		end
+		return false
+	end
+
 	local function isOwnRigPart(inst)
 		if not inst then return false end
+		if isOwnCoreCharacterHelper(inst) then return true end
 		local cur = inst
 		while cur and cur ~= workspace and cur ~= game do
 			if Runtime.protectedRigInstances[cur] then
 				return true
 			end
+			local uid = parseUKUserTag(cur.Name)
+			if uid == LocalPlayer.UserId then
+				Runtime.protectedRigInstances[cur] = true
+				return true
+			end
 			cur = cur.Parent
-		end
-		return false
-	end
-
-	local function isOwnCoreCharacterHelper(inst)
-		if not inst then return false end
-		if inst.Name == "UK_AntiGrav" or inst.Name == "UK_MoveAtt" or inst.Name == "F3XUK_NoCol" then
-			return true
-		end
-		if inst:IsA("Sound") and inst.Name:sub(1, 3) == "UK_" and (env.ULTRAKILL_F3X ~= nil or _G.ULTRAKILL_F3X ~= nil) then
-			return true
 		end
 		return false
 	end
@@ -1677,7 +1700,9 @@ return function(ctx)
 		if not pg then return end
 		trackConn(pg.DescendantAdded:Connect(function(desc)
 			if not agAlive or not agState.hdAdminShield then return end
-			if desc:IsDescendantOf(ScreenGui) then return end
+			if desc:IsDescendantOf(ScreenGui) or isOwnCoreCharacterHelper(desc) then return end
+			local topSg = desc:FindFirstAncestorWhichIsA("ScreenGui") or desc:FindFirstAncestorWhichIsA("SurfaceGui")
+			if topSg and (topSg.Name:sub(1, 6) == "F3XV1_" or topSg.Name:sub(1, 13) == "F3XUltrakill_") then return end
 			local lowerName = desc.Name:lower()
 
 			-- Neutralize HD Admin Blind / Blur / Disco / Jumpscare screen overlays
@@ -1749,6 +1774,7 @@ return function(ctx)
 			return
 		end
 		if agState.hdAdminShield and (LIGHTING_EFFECT_CLASSES[desc.ClassName] or desc:IsA("Sound")) then
+			if isOwnCoreCharacterHelper(desc) then return end
 			if not Runtime.lightingBaselineChildren[desc] then
 				quarantineInstanceLocally(desc)
 				pcall(function()
@@ -1769,6 +1795,7 @@ return function(ctx)
 
 	trackConn(SoundService.DescendantAdded:Connect(function(desc)
 		if not agAlive then return end
+		if isOwnCoreCharacterHelper(desc) then return end
 		if (agState.hdAdminShield or agState.decalEffectShield) and desc:IsA("Sound") then
 			if not isOwnCoreCharacterHelper(desc) then
 				quarantineInstanceLocally(desc)
@@ -3113,7 +3140,7 @@ return function(ctx)
 	end
 
 	local function attachForeignMutationWatcher(inst)
-		if Runtime.foreignWatchConns[inst] then return end
+		if Runtime.foreignWatchConns[inst] or isOwnRigPart(inst) or isOwnCoreCharacterHelper(inst) then return end
 		local count = 0
 		for _ in pairs(Runtime.foreignWatchConns) do
 			count += 1
@@ -3122,7 +3149,7 @@ return function(ctx)
 
 		if inst:IsA("DataModelMesh") then
 			Runtime.foreignWatchConns[inst] = inst.Changed:Connect(function(prop)
-				if not agAlive or not agState.autoClean then return end
+				if not agAlive or not agState.autoClean or isOwnRigPart(inst) or isOwnCoreCharacterHelper(inst) then return end
 				if prop == "Scale" and math.max(inst.Scale.X, inst.Scale.Y, inst.Scale.Z) > AG_CONFIG.GiantMeshScaleThreshold then
 					quarantineInstanceLocally(inst)
 					Runtime.pendingRemove[inst] = true
@@ -3139,7 +3166,7 @@ return function(ctx)
 			end)
 		elseif inst:IsA("Decal") or inst:IsA("Texture") then
 			Runtime.foreignWatchConns[inst] = inst.Changed:Connect(function(prop)
-				if not agAlive or not agState.decalEffectShield then return end
+				if not agAlive or not agState.decalEffectShield or isOwnRigPart(inst) or isOwnCoreCharacterHelper(inst) then return end
 				if (prop == "Transparency" and inst.Transparency < 0.99) or prop == "Texture" then
 					if isSpamEffect(inst) then
 						quarantineInstanceLocally(inst)
@@ -3151,7 +3178,7 @@ return function(ctx)
 			end)
 		elseif inst:IsA("BasePart") then
 			Runtime.foreignWatchConns[inst] = inst.Changed:Connect(function(prop)
-				if not agAlive or not agState.autoClean or isVerifiedForeignUKPart(inst) then return end
+				if not agAlive or not agState.autoClean or isOwnRigPart(inst) or isOwnCoreCharacterHelper(inst) or isVerifiedForeignUKPart(inst) then return end
 				if prop == "Size" or prop == "Material" or prop == "Transparency" or prop == "CanCollide" then
 					local bad, reason = isSuspiciousPart(inst, getFilterMode() == "Strict Lockdown")
 					if bad then
@@ -3242,13 +3269,49 @@ return function(ctx)
 
 		if isRigDeployGraceActive() then
 			if not isProtectedWorldSystem(desc) and not isPlayerCharacterDescendant(desc) then
-				Runtime.protectedRigInstances[desc] = true
+				local uid = parseUKUserTag(desc.Name)
+				if uid == nil or uid == LocalPlayer.UserId then
+					Runtime.protectedRigInstances[desc] = true
+					if desc:IsA("BasePart") and uid == nil then
+						local nameCheckConn
+						nameCheckConn = desc:GetPropertyChangedSignal("Name"):Connect(function()
+							local newUid = parseUKUserTag(desc.Name)
+							if newUid and newUid ~= LocalPlayer.UserId then
+								Runtime.protectedRigInstances[desc] = nil
+								if nameCheckConn then nameCheckConn:Disconnect() end
+							elseif newUid == LocalPlayer.UserId then
+								if nameCheckConn then nameCheckConn:Disconnect() end
+							end
+						end)
+					end
+					return
+				end
+			else
+				return
 			end
-			return
 		end
 
 		if Runtime.selfRestoringDepth > 0 or Runtime.scriptManagedParts[desc] or isOwnRigPart(desc) or isOwnCoreCharacterHelper(desc) then return end
 		if isProtectedWorldSystem(desc) then return end
+
+		-- Give core.lua PARK_CF (Y >= 20000) spawns a short window to receive SetName/agProtect
+		if desc:IsA("BasePart") and desc.Position.Y >= 20000 and isOwnCoreActive() then
+			local parkResolved = false
+			local parkConn
+			parkConn = desc:GetPropertyChangedSignal("Name"):Connect(function()
+				if isOwnRigPart(desc) then
+					parkResolved = true
+					if parkConn then parkConn:Disconnect() end
+				end
+			end)
+			task.delay(0.8, function()
+				if parkConn then pcall(function() parkConn:Disconnect() end) end
+				if not parkResolved and agAlive and desc and desc.Parent and not isOwnRigPart(desc) and not isVerifiedForeignUKPart(desc) then
+					handleForeignSpawnCheck(desc)
+				end
+			end)
+			return
+		end
 
 		-- Instant local quarantine for Decals/Textures/Effects/Explosions before any grace wait!
 		if agState.decalEffectShield and (SPAM_EFFECT_CLASSES[desc.ClassName] or desc:IsA("SurfaceGui") or desc:IsA("BillboardGui") or desc:IsA("SurfaceAppearance")) then
