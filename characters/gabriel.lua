@@ -1,4 +1,4 @@
--- ULTRAKILL GABRIEL MODULE (JUDGE OF HELL // APOSTATE OF HATE — SCULPTED EDITION)
+-- ULTRAKILL GABRIEL MODULE (JUDGE OF HELL // APOSTATE OF HATE — REWORKED SCULPTED EDITION)
 -- Carregado dinamicamente pelo loader.lua recebendo Core
 
 return function(Core)
@@ -14,88 +14,88 @@ return function(Core)
 	local angles, mirrorRelCF = Core.angles, Core.mirrorRelCF
 
 	-------------------------------------------------------------------
-	-- PALETTES (JUDGE OF HELL / ENRAGED / APOSTATE ECSTASY)
+	-- PALETAS (JUDGE OF HELL / ENRAGED / APOSTATE ECSTASY)
 	-------------------------------------------------------------------
 	local PALETTE = {
-		-- Judge of Hell (Default Act I)
-		ARMOR_SILVER     = Color3.fromRGB(232, 236, 244),
-		ARMOR_SHADE      = Color3.fromRGB(196, 204, 218),
-		GOLD_BRIGHT      = Color3.fromRGB(246, 198, 62),
-		GOLD_DEEP        = Color3.fromRGB(196, 142, 32),
+		-- Judge of Hell (Padrão Ato I)
+		ARMOR_SILVER     = Color3.fromRGB(234, 238, 246),
+		ARMOR_SHADE      = Color3.fromRGB(186, 195, 212),
+		GOLD_BRIGHT      = Color3.fromRGB(248, 200, 64),
+		GOLD_DEEP        = Color3.fromRGB(186, 134, 28),
 		UNDERSUIT_BLACK  = Color3.fromRGB(18, 18, 24),
-		SKIRT_CHARCOAL   = Color3.fromRGB(28, 28, 36),
-		LOINCLOTH_TEAL   = Color3.fromRGB(46, 112, 122),
+		SKIRT_CHARCOAL   = Color3.fromRGB(26, 26, 34),
+		LOINCLOTH_TEAL   = Color3.fromRGB(48, 118, 128),
 		SCABBARD_BLACK   = Color3.fromRGB(14, 14, 18),
-		VENT_DARK        = Color3.fromRGB(10, 10, 14),
+		VENT_DARK        = Color3.fromRGB(8, 8, 12),
 
-		-- Enraged (Act I Phase 2 / Act II Phase 1)
-		ENRAGED_ARMOR    = Color3.fromRGB(214, 34, 38),
-		ENRAGED_SHADE    = Color3.fromRGB(146, 20, 26),
-		ENRAGED_GOLD     = Color3.fromRGB(255, 208, 72),
+		-- Enraged (Ato I Fase 2 / Ato II Fase 1)
+		ENRAGED_ARMOR    = Color3.fromRGB(218, 34, 38),
+		ENRAGED_SHADE    = Color3.fromRGB(142, 18, 24),
+		ENRAGED_GOLD     = Color3.fromRGB(255, 212, 74),
+		ENRAGED_GOLD_DIM = Color3.fromRGB(184, 114, 24),
 		ENRAGED_WING_OUT = Color3.fromRGB(255, 178, 36),
-		ENRAGED_WING_IN  = Color3.fromRGB(255, 108, 24),
-		ENRAGED_AURA     = Color3.fromRGB(255, 76, 42),
+		ENRAGED_WING_IN  = Color3.fromRGB(255, 102, 22),
 
-		-- Holy Light & Weapons
+		-- Luz Sagrada & Armas
 		WING_CYAN        = Color3.fromRGB(92, 226, 255),
-		WING_CYAN_DEEP   = Color3.fromRGB(46, 174, 238),
+		WING_CYAN_DEEP   = Color3.fromRGB(44, 168, 236),
 		HALO_CYAN        = Color3.fromRGB(115, 238, 255),
 		LIGHT_GOLD       = Color3.fromRGB(255, 224, 72),
-		LIGHT_CORE       = Color3.fromRGB(255, 250, 214),
-		JUSTICE_BLADE    = Color3.fromRGB(72, 208, 255),
-		JUSTICE_EDGE     = Color3.fromRGB(204, 246, 255),
+		LIGHT_CORE       = Color3.fromRGB(255, 250, 216),
+		JUSTICE_BLADE    = Color3.fromRGB(68, 206, 255),
+		JUSTICE_EDGE     = Color3.fromRGB(210, 248, 255),
 		SPLENDOR_BLADE   = Color3.fromRGB(255, 204, 52),
-		SPLENDOR_EDGE    = Color3.fromRGB(255, 244, 180),
+		SPLENDOR_EDGE    = Color3.fromRGB(255, 246, 188),
 		STONE_FALLBACK   = Color3.fromRGB(96, 100, 110),
 	}
 
 	local FORM_COLORS = {
 		JUDGE = {
-			armor     = PALETTE.ARMOR_SILVER,
-			armorDim  = PALETTE.ARMOR_SHADE,
-			gold      = PALETTE.GOLD_BRIGHT,
-			goldDeep  = PALETTE.GOLD_DEEP,
-			wingOut   = PALETTE.WING_CYAN,
-			wingIn    = PALETTE.WING_CYAN_DEEP,
-			haloOut   = PALETTE.HALO_CYAN,
-			haloIn    = PALETTE.LIGHT_CORE,
-			emissive  = PALETTE.WING_CYAN,
-			hudColor  = PALETTE.WING_CYAN,
-			pipColor  = PALETTE.LIGHT_GOLD,
-			pipDim    = Color3.fromRGB(125, 98, 28),
+			armor      = PALETTE.ARMOR_SILVER,
+			armorShade = PALETTE.ARMOR_SHADE,
+			gold       = PALETTE.GOLD_BRIGHT,
+			goldDeep   = PALETTE.GOLD_DEEP,
+			wingOut    = PALETTE.WING_CYAN,
+			wingIn     = PALETTE.WING_CYAN_DEEP,
+			haloOut    = PALETTE.HALO_CYAN,
+			haloIn     = PALETTE.LIGHT_CORE,
+			emissive   = PALETTE.WING_CYAN,
+			hudColor   = PALETTE.WING_CYAN,
+			pipColor   = PALETTE.LIGHT_GOLD,
+			pipDim     = Color3.fromRGB(125, 98, 28),
 		},
 		ENRAGED = {
-			armor     = PALETTE.ENRAGED_ARMOR,
-			armorDim  = PALETTE.ENRAGED_SHADE,
-			gold      = PALETTE.ENRAGED_GOLD,
-			goldDeep  = PALETTE.GOLD_DEEP,
-			wingOut   = PALETTE.ENRAGED_WING_OUT,
-			wingIn    = PALETTE.ENRAGED_WING_IN,
-			haloOut   = PALETTE.ENRAGED_WING_OUT,
-			haloIn    = PALETTE.LIGHT_CORE,
-			emissive  = PALETTE.ENRAGED_WING_IN,
-			hudColor  = PALETTE.ENRAGED_ARMOR,
-			pipColor  = PALETTE.ENRAGED_WING_OUT,
-			pipDim    = Color3.fromRGB(130, 52, 20),
+			armor      = PALETTE.ENRAGED_ARMOR,
+			armorShade = PALETTE.ENRAGED_SHADE,
+			gold       = PALETTE.ENRAGED_GOLD,
+			goldDeep   = PALETTE.ENRAGED_GOLD_DIM,
+			wingOut    = PALETTE.ENRAGED_WING_OUT,
+			wingIn     = PALETTE.ENRAGED_WING_IN,
+			haloOut    = PALETTE.ENRAGED_WING_OUT,
+			haloIn     = PALETTE.LIGHT_CORE,
+			emissive   = PALETTE.ENRAGED_WING_IN,
+			hudColor   = PALETTE.ENRAGED_ARMOR,
+			pipColor   = PALETTE.ENRAGED_WING_OUT,
+			pipDim     = Color3.fromRGB(130, 52, 20),
 		},
 		ECSTASY = {
-			armor     = PALETTE.ARMOR_SILVER,
-			armorDim  = PALETTE.ARMOR_SHADE,
-			gold      = PALETTE.GOLD_BRIGHT,
-			goldDeep  = PALETTE.GOLD_DEEP,
-			wingOut   = PALETTE.WING_CYAN,       -- Blue outer translucent feathers
-			wingIn    = PALETTE.LIGHT_GOLD,      -- Golden inner radiant trim (T_WingsEcstasy)
-			haloOut   = PALETTE.HALO_CYAN,
-			haloIn    = PALETTE.LIGHT_GOLD,
-			emissive  = PALETTE.LIGHT_GOLD,
-			hudColor  = PALETTE.LIGHT_GOLD,
-			pipColor  = PALETTE.WING_CYAN,
-			pipDim    = Color3.fromRGB(48, 106, 132),
+			armor      = PALETTE.ARMOR_SILVER,
+			armorShade = PALETTE.ARMOR_SHADE,
+			gold       = PALETTE.GOLD_BRIGHT,
+			goldDeep   = PALETTE.GOLD_DEEP,
+			wingOut    = PALETTE.WING_CYAN,       -- Penas externas azul-celeste translúcidas
+			wingIn     = PALETTE.LIGHT_GOLD,      -- Nervura/brilho dourado radiante (T_WingsEcstasy)
+			haloOut    = PALETTE.HALO_CYAN,
+			haloIn     = PALETTE.LIGHT_GOLD,
+			emissive   = PALETTE.LIGHT_GOLD,
+			hudColor   = PALETTE.LIGHT_GOLD,
+			pipColor   = PALETTE.WING_CYAN,
+			pipDim     = Color3.fromRGB(48, 106, 132),
 		},
 	}
 
 	-------------------------------------------------------------------
-	-- PROPORTIONS ALIGNED TO CORE RIG GROUNDING (GABRIEL_SOLE_DEPTH = 3.84)
+	-- PROPORÇÕES ALINHADAS AO SOLO DO CORE (GABRIEL_SOLE_DEPTH = 3.84)
 	-------------------------------------------------------------------
 	local GAB_CHEST_OFFSET = 0.62
 	local GAB_ABDOMEN_OFFSET = -0.22
@@ -109,7 +109,7 @@ return function(Core)
 	local GAB_FOREARM_LEN = 1.04
 
 	-------------------------------------------------------------------
-	-- COMBAT TUNING
+	-- CONFIGURAÇÃO DE COMBATE
 	-------------------------------------------------------------------
 	local COMBO_COOLDOWN = 0.18
 	local COMBO_RANGE = 13.5
@@ -136,7 +136,7 @@ return function(Core)
 	local SLAM_SPEAR_KB  = { speed = 88,  up = 54,  spin = 16.0 }
 
 	-------------------------------------------------------------------
-	-- VERIFIED ROBLOX AUDIO IDS + EXECUTOR LOCAL CLIP HOOKS
+	-- ÁUDIO VERIFICADO DO ROBLOX + HOOK DE ARQUIVO LOCAL DO EXECUTOR
 	-------------------------------------------------------------------
 	local GABRIEL_AUDIO = {
 		BEHOLD = {
@@ -292,7 +292,7 @@ return function(Core)
 	end
 
 	-------------------------------------------------------------------
-	-- LOCAL IMPACT DEBRIS, HOLY LIGHT PILLARS & SLASH ARCS
+	-- DETRITOS DE IMPACTO LOCAIS, PILARES DE LUZ E ARCOS DE CORTE
 	-------------------------------------------------------------------
 	local function raycastSurface(origin, dir, excludeList)
 		local params = RaycastParams.new()
@@ -340,14 +340,18 @@ return function(Core)
 		return p
 	end
 
-	local function spawnHolyPillar(STATE, pos, color, radius, height, life)
+	local function spawnHolyPillar(STATE, c, pos, color, radius, height, life)
 		local folder = getDebrisFolder()
 		local col = color or PALETTE.LIGHT_GOLD
 		local now = os.clock()
 		local list = STATE.custom.debris
 
+		-- Ancora o pilar no chão abaixo da posição do impacto (evita pilares flutuando no ar)
+		local hit = raycastSurface(pos + V(0, 4.0, 0), V(0, -32.0, 0), { c, folder })
+		local basePos = hit and hit.Position or pos
+
 		local outer = makeDebrisPart(folder, V(height, radius * 2, radius * 2), col, Enum.Material.Neon, 0.35, "Cylinder")
-		local outerCF = C(pos + V(0, height * 0.42, 0)) * angles(0, 0, 90)
+		local outerCF = C(basePos + V(0, height * 0.48, 0)) * angles(0, 0, 90)
 		outer.CFrame = outerCF
 
 		local inner = makeDebrisPart(folder, V(height * 1.05, radius * 0.9, radius * 0.9), PALETTE.LIGHT_CORE, Enum.Material.Neon, 0.12, "Cylinder")
@@ -379,9 +383,9 @@ return function(Core)
 		local list = STATE.custom.debris
 		local col = color or PALETTE.LIGHT_GOLD
 
-		local arc = makeDebrisPart(folder, V(width or 5.2, 0.14, length or 1.4), col, Enum.Material.Neon, 0.14, "Normal")
+		local arc = makeDebrisPart(folder, V(width or 5.4, 0.12, length or 1.4), col, Enum.Material.Neon, 0.14, "Normal")
 		arc.CFrame = cf
-		local edge = makeDebrisPart(folder, V((width or 5.2) * 0.86, 0.08, (length or 1.4) * 0.55), PALETTE.LIGHT_CORE, Enum.Material.Neon, 0.05, "Normal")
+		local edge = makeDebrisPart(folder, V((width or 5.4) * 0.86, 0.08, (length or 1.4) * 0.55), PALETTE.LIGHT_CORE, Enum.Material.Neon, 0.05, "Normal")
 		edge.CFrame = cf * C(0, 0, -0.25)
 
 		list[#list + 1] = {
@@ -406,7 +410,7 @@ return function(Core)
 
 	local function spawnGroundCraterDebris(STATE, c, impactPos, radius, burstCount, accentColor)
 		local folder = getDebrisFolder()
-		local hit = raycastSurface(impactPos + V(0, 4.0, 0), V(0, -14.0, 0), { c, folder })
+		local hit = raycastSurface(impactPos + V(0, 4.0, 0), V(0, -16.0, 0), { c, folder })
 		local groundY = hit and hit.Position.Y or (impactPos.Y - 2.6)
 		local groundColor = hit and hit.Instance and hit.Instance.Color or PALETTE.STONE_FALLBACK
 		local groundMat = hit and hit.Instance and hit.Instance.Material or Enum.Material.Slate
@@ -470,160 +474,209 @@ return function(Core)
 	end
 
 	-------------------------------------------------------------------
-	-- SCULPTED GABRIEL ARMOR, WINGS, HALO & WEAPONS BLUEPRINTS
+	-- MODELAGEM ESCULPIDA DO GABRIEL (ELMO SALLET, AURÉOLA PONTA DE FLECHA,
+	-- ARMADURA V-TAPERED, ASAS DUPLAS E ESPADAS JUSTICE & SPLENDOR)
+	-- Convenção de WedgePart no Roblox (sempre verificada):
+	--   angles(0, 0, 0)    -> rampa voltada para (+Y, -Z) [cima + frente]
+	--   angles(0, 0, 180)  -> rampa voltada para (-Y, -Z) [baixo + frente]
+	--   angles(0, 180, 0)  -> rampa voltada para (+Y, +Z) [cima + trás]
+	--   angles(180, 0, 0)  -> rampa voltada para (-Y, +Z) [baixo + trás]
 	-------------------------------------------------------------------
 	local function getGabrielHeadSpecs()
 		return {
-			-- Black Undersuit Neck & Golden Gorget Collar
-			{ partType = "Cylinder", tag = "Gab_static",  size = V(0.54, 0.36, 0.36), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.44, 0.04) * angles(0, 0, 90) },
-			{ partType = "Cylinder", tag = "Gab_gold",    size = V(0.14, 0.64, 0.64), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.52, 0.02) * angles(0, 0, 90) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.24, 0.18, 0.14), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.46, -0.24) * angles(-16, 0, 0) },
+			-- Pescoço & Gola/Gorgel Dourada em V
+			{ partType = "Cylinder", tag = "Gab_static",     size = V(0.56, 0.34, 0.34), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.44, 0.04) * angles(0, 0, 90) },
+			{ partType = "Cylinder", tag = "Gab_gold",       size = V(0.14, 0.56, 0.56), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.52, 0.02) * angles(0, 0, 90) },
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.32, 0.22, 0.20), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.48, -0.22) * angles(0, 0, 180) },
 
-			-- Crusader Helmet Skull Dome & Side Facets
-			{ partType = "Ball",     tag = "Gab_armor",   size = V(0.84, 0.84, 0.88), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.08, 0.06) },
-			{ partType = "Normal",   tag = "Gab_armor",   size = V(0.72, 0.74, 0.58), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, 0.08) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.20, 0.58, 0.32), color = PALETTE.ARMOR_SHADE,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.34, -0.02, -0.22) * angles(0, 28, -8) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.20, 0.58, 0.32), color = PALETTE.ARMOR_SHADE,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.34, -0.02, -0.22) * angles(0, -28, 8) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.72, 0.22, 0.32), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.36, -0.24) },
+			-- Núcleo interno do crânio (preenche ângulos sem vazar nas laterais)
+			{ partType = "Normal",   tag = "Gab_armorShade", size = V(0.62, 0.62, 0.64), color = PALETTE.ARMOR_SHADE,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.04, 0.06) },
 
-			-- Eyeless Front Visor Plate & Triangular Chin Guard
-			{ partType = "Normal",   tag = "Gab_armor",   size = V(0.64, 0.62, 0.16), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, -0.34) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.46, 0.24, 0.24), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.30, -0.31) * angles(180, 0, 0) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.22, 0.16, 0.10), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.34, -0.38) * angles(12, 0, 45) },
+			-- Viseira Sallet Facetada em Ângulo Agudo (planos esquerdo & direito convergindo no centro)
+			{ partType = "Normal",   tag = "Gab_armor",      size = V(0.38, 0.56, 0.14), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.16, 0.04, -0.30) * angles(0, 22, 0) },
+			{ partType = "Normal",   tag = "Gab_armor",      size = V(0.38, 0.56, 0.14), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.16, 0.04, -0.30) * angles(0, -22, 0) },
+			-- Laterais esculpidas do elmo + occipital inclinado para trás
+			{ partType = "Normal",   tag = "Gab_armorShade", size = V(0.14, 0.58, 0.50), color = PALETTE.ARMOR_SHADE,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.34, 0.04, 0.04) * angles(0, -8, 0) },
+			{ partType = "Normal",   tag = "Gab_armorShade", size = V(0.14, 0.58, 0.50), color = PALETTE.ARMOR_SHADE,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.34, 0.04, 0.04) * angles(0, 8, 0) },
+			{ partType = "Wedge",    tag = "Gab_armorShade", size = V(0.64, 0.56, 0.24), color = PALETTE.ARMOR_SHADE,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.06, 0.36) * angles(0, 180, 0) },
 
-			-- Iconic Golden Cross Embedded Across Visor
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.11, 0.68, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.04, -0.41) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.56, 0.11, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.11, -0.41) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.16, 0.16, 0.10), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.11, -0.42) * angles(0, 0, 45) },
+			-- Topo/Testa inclinada do elmo + nuca traseira pontuda (Sallet)
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.64, 0.24, 0.34), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.40, -0.18) },
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.64, 0.24, 0.38), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.40, 0.18) * angles(0, 180, 0) },
 
-			-- Three Breathing Vents on Each Side of Lower Helmet Faceplate
-			{ partType = "Normal",   tag = "Gab_static",  size = V(0.14, 0.035, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.20, -0.05, -0.42) * angles(0, 14, -12) },
-			{ partType = "Normal",   tag = "Gab_static",  size = V(0.13, 0.035, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.19, -0.12, -0.42) * angles(0, 14, -12) },
-			{ partType = "Normal",   tag = "Gab_static",  size = V(0.11, 0.035, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.18, -0.19, -0.41) * angles(0, 14, -12) },
-			{ partType = "Normal",   tag = "Gab_static",  size = V(0.14, 0.035, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.20, -0.05, -0.42) * angles(0, -14, 12) },
-			{ partType = "Normal",   tag = "Gab_static",  size = V(0.13, 0.035, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.19, -0.12, -0.42) * angles(0, -14, 12) },
-			{ partType = "Normal",   tag = "Gab_static",  size = V(0.11, 0.035, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.18, -0.19, -0.41) * angles(0, -14, 12) },
+			-- Protetor de Queixo Triangular em V (angles(0, 0, 180) -> ponta voltada para baixo e frente!)
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.34, 0.26, 0.24), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.12, -0.28, -0.24) * angles(0, 22, 180) },
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.34, 0.26, 0.24), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.12, -0.28, -0.24) * angles(0, -22, 180) },
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.16, 0.20, 0.14), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.32, -0.34) * angles(0, 0, 180) },
 
-			-- Ornate Golden Cranial Band & Crest
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.86, 0.11, 0.84), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.22, 0.04) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.12, 0.20, 0.78), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.44, 0.04) },
+			-- Cruz Dourada (Árvore da Vida) embutida na crista frontal sem olhos
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.10, 0.72, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.06, -0.39) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.28, 0.10, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.14, 0.13, -0.35) * angles(0, 22, 0) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.28, 0.10, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.14, 0.13, -0.35) * angles(0, -22, 0) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.14, 0.14, 0.10), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.13, -0.41) * angles(0, 0, 45) },
+
+			-- 3 Fendas de Respiração por Bochecha (alinhadas ao plano de ±22°)
+			{ partType = "Normal",   tag = "Gab_static",     size = V(0.15, 0.032, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.19, -0.04, -0.34) * angles(0, 22, -12) },
+			{ partType = "Normal",   tag = "Gab_static",     size = V(0.13, 0.032, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.18, -0.11, -0.34) * angles(0, 22, -12) },
+			{ partType = "Normal",   tag = "Gab_static",     size = V(0.11, 0.032, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.17, -0.18, -0.33) * angles(0, 22, -12) },
+			{ partType = "Normal",   tag = "Gab_static",     size = V(0.15, 0.032, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.19, -0.04, -0.34) * angles(0, -22, 12) },
+			{ partType = "Normal",   tag = "Gab_static",     size = V(0.13, 0.032, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.18, -0.11, -0.34) * angles(0, -22, 12) },
+			{ partType = "Normal",   tag = "Gab_static",     size = V(0.11, 0.032, 0.05), color = PALETTE.VENT_DARK,      mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.17, -0.18, -0.33) * angles(0, -22, 12) },
+
+			-- Coroa / Faixa Craniana Ornamentada + Crista Dorsal
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.10, 0.11, 0.68), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.36, 0.25, 0.04) * angles(0, -8, 0) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.10, 0.11, 0.68), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.36, 0.25, 0.04) * angles(0, 8, 0) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.68, 0.11, 0.10), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.25, 0.36) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.10, 0.18, 0.72), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.50, 0.00) },
 		}
 	end
 
 	local function getGabrielHaloSpecs()
+		-- Auréola Pontiaguda em Forma de Ponta de Flecha (grande e nítida atrás da cabeça/ombros)
 		return {
-			-- Floating Arrowhead Light Halo (horns + rune-marked base bar + glowing core)
-			{ partType = "Wedge",  tag = "Gab_haloOut", size = V(0.16, 1.34, 0.12), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.08, relCF = C(-0.44, 0.34, 0) * angles(0, 90, -24), light = true, lightColor = PALETTE.HALO_CYAN },
-			{ partType = "Wedge",  tag = "Gab_haloOut", size = V(0.16, 1.34, 0.12), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.08, relCF = C(0.44, 0.34, 0) * angles(0, -90, 24) },
-			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.08, 1.04, 0.08), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.04, relCF = C(-0.41, 0.32, -0.02) * angles(0, 0, -24) },
-			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.08, 1.04, 0.08), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.04, relCF = C(0.41, 0.32, -0.02) * angles(0, 0, 24) },
-			{ partType = "Normal", tag = "Gab_haloOut", size = V(1.52, 0.11, 0.09), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, -0.26, 0) },
-			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.24, 0.24, 0.08), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0.02, -0.02) * angles(0, 0, 45) },
-			-- Rune Markings Along Halo Base
-			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.06, 0.14, 0.11), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.Neon, trans = 0.05, relCF = C(-0.46, -0.26, 0) },
-			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.06, 0.14, 0.11), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.Neon, trans = 0.05, relCF = C(0.46, -0.26, 0) },
+			-- Braços diagonais externos (brilho translúcido) + espinhas internas nítidas
+			{ partType = "Normal", tag = "Gab_haloOut", size = V(0.16, 2.38, 0.10), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.22, relCF = C(-0.56, 0.24, 0) * angles(0, 0, -25), light = true, lightColor = PALETTE.HALO_CYAN },
+			{ partType = "Normal", tag = "Gab_haloOut", size = V(0.16, 2.38, 0.10), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.22, relCF = C(0.56, 0.24, 0) * angles(0, 0, 25) },
+			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.07, 2.28, 0.06), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.02, relCF = C(-0.56, 0.24, -0.02) * angles(0, 0, -25) },
+			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.07, 2.28, 0.06), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.02, relCF = C(0.56, 0.24, -0.02) * angles(0, 0, 25) },
+
+			-- Ápice pontiagudo superior da ponta de flecha
+			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.18, 0.36, 0.08), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 1.38, -0.01) * angles(0, 0, 45) },
+			-- Pontas inferiores externas abertas (serifas da flecha)
+			{ partType = "Normal", tag = "Gab_haloOut", size = V(0.32, 0.12, 0.09), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.14, relCF = C(-1.08, -0.82, 0) * angles(0, 0, 18) },
+			{ partType = "Normal", tag = "Gab_haloOut", size = V(0.32, 0.12, 0.09), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.14, relCF = C(1.08, -0.82, 0) * angles(0, 0, -18) },
+
+			-- Barra horizontal inferior com runas angélicas + losango central
+			{ partType = "Normal", tag = "Gab_haloOut", size = V(2.04, 0.12, 0.09), color = PALETTE.HALO_CYAN,   mat = Enum.Material.Neon, trans = 0.14, relCF = C(0, -0.62, 0) },
+			{ partType = "Normal", tag = "Gab_haloIn",  size = V(1.94, 0.05, 0.06), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, -0.62, -0.02) },
+			{ partType = "Normal", tag = "Gab_haloIn",  size = V(0.24, 0.24, 0.07), color = PALETTE.LIGHT_CORE,  mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, -0.06, -0.02) * angles(0, 0, 45) },
+			-- Marcas rúnicas verticais ao longo da base
+			{ partType = "Normal", tag = "Gab_emissive",size = V(0.05, 0.18, 0.08), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-0.58, -0.62, -0.01) },
+			{ partType = "Normal", tag = "Gab_emissive",size = V(0.05, 0.14, 0.08), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-0.28, -0.62, -0.01) },
+			{ partType = "Normal", tag = "Gab_emissive",size = V(0.05, 0.22, 0.08), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0.00, -0.62, -0.01) },
+			{ partType = "Normal", tag = "Gab_emissive",size = V(0.05, 0.14, 0.08), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0.28, -0.62, -0.01) },
+			{ partType = "Normal", tag = "Gab_emissive",size = V(0.05, 0.18, 0.08), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0.58, -0.62, -0.01) },
 		}
 	end
 
 	local function getGabrielChestSpecs()
 		return {
-			-- Main Sculpted Silver Breastplate & Dorsal Armor
-			{ partType = "Normal",   tag = "Gab_armor",   size = V(1.80, 0.90, 0.80), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.12, 0.02) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.76, 0.56, 0.24), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.44, 0.18, -0.38) * angles(0, 14, 0) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.76, 0.56, 0.24), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.44, 0.18, -0.38) * angles(0, -14, 0) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.36, 0.78, 0.68), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.88, 0.06, 0.02) * angles(180, 90, 0) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(0.36, 0.78, 0.68), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.88, 0.06, 0.02) * angles(180, -90, 0) },
-			{ partType = "Wedge",    tag = "Gab_armor",   size = V(1.36, 0.62, 0.26), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.14, 0.44) * angles(0, 180, 180) },
+			-- Núcleo da couraça V-tapered + chanfros peitorais com inclinação correta para baixo/frente
+			{ partType = "Normal",   tag = "Gab_armor",      size = V(1.66, 0.84, 0.72), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.14, 0.02) },
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.76, 0.56, 0.24), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.42, 0.16, -0.34) * angles(0, 14, 180) },
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.76, 0.56, 0.24), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.42, 0.16, -0.34) * angles(0, -14, 180) },
+			-- Trapézio superior ligando pescoço aos ombros
+			{ partType = "Wedge",    tag = "Gab_armorShade", size = V(0.56, 0.26, 0.62), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.56, 0.60, 0.02) * angles(0, 90, 0) },
+			{ partType = "Wedge",    tag = "Gab_armorShade", size = V(0.56, 0.26, 0.62), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.56, 0.60, 0.02) * angles(0, -90, 0) },
+			-- Laterais inclinadas da caixa torácica afunilando para o abdômen (sem degrau quadrado!)
+			{ partType = "Wedge",    tag = "Gab_armorShade", size = V(0.68, 0.76, 0.30), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.84, 0.08, 0.02) * angles(0, 90, 180) },
+			{ partType = "Wedge",    tag = "Gab_armorShade", size = V(0.68, 0.76, 0.30), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.84, 0.08, 0.02) * angles(0, -90, 180) },
+			-- Placa dorsal afunilada para trás/baixo
+			{ partType = "Wedge",    tag = "Gab_armorShade", size = V(1.36, 0.66, 0.24), color = PALETTE.ARMOR_SHADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.12, 0.42) * angles(180, 0, 0) },
 
-			-- Circular Embossed Breastplate Emblem + Cross Filigree
-			{ partType = "Cylinder", tag = "Gab_gold",    size = V(0.10, 0.62, 0.62), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.18, -0.41) * angles(0, 90, 0) },
-			{ partType = "Cylinder", tag = "Gab_goldDeep",size = V(0.12, 0.44, 0.44), color = PALETTE.GOLD_DEEP,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.18, -0.42) * angles(0, 90, 0) },
-			{ partType = "Cylinder", tag = "Gab_emissive",size = V(0.14, 0.22, 0.22), color = PALETTE.WING_CYAN,    mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, 0.18, -0.43) * angles(0, 90, 0) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.10, 0.82, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.14, -0.44) },
+			-- Medalhão Circular Angélico no Peito + Filigrana em Cruz
+			{ partType = "Cylinder", tag = "Gab_gold",       size = V(0.10, 0.60, 0.60), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.20, -0.39) * angles(0, 90, 0) },
+			{ partType = "Cylinder", tag = "Gab_goldDeep",   size = V(0.12, 0.42, 0.42), color = PALETTE.GOLD_DEEP,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.20, -0.40) * angles(0, 90, 0) },
+			{ partType = "Cylinder", tag = "Gab_emissive",   size = V(0.14, 0.20, 0.20), color = PALETTE.WING_CYAN,    mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0, 0.20, -0.41) * angles(0, 90, 0) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.09, 0.80, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.16, -0.42) },
 
-			-- Golden Collar Rim & Dorsal Wing Anchor Housing
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.92, 0.12, 0.66), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.56, 0.02) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.56, 0.66, 0.16), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.16, 0.48) },
-			{ partType = "Wedge",    tag = "Gab_gold",    size = V(0.24, 0.44, 0.18), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.34, 0.26, 0.48) * angles(0, 90, -24) },
-			{ partType = "Wedge",    tag = "Gab_gold",    size = V(0.24, 0.44, 0.18), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.34, 0.26, 0.48) * angles(0, -90, 24) },
+			-- Colarinho Dourado + Suporte Dorsal das Asas em V
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.88, 0.12, 0.62), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.56, 0.02) },
+			{ partType = "Normal",   tag = "Gab_gold",       size = V(0.46, 0.68, 0.16), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.18, 0.46) },
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.18, 0.46, 0.26), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.30, 0.28, 0.48) * angles(0, 90, -14) },
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.18, 0.46, 0.26), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.30, 0.28, 0.48) * angles(0, -90, 14) },
 
-			-- Six Hanging Armor Tassels Beneath Pectorals (3 Left, 3 Right)
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.14, 0.34, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.30, -0.34, -0.36) * angles(-10, 8, -4) },
-			{ partType = "Normal",   tag = "Gab_armor",   size = V(0.14, 0.38, 0.08), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.52, -0.36, -0.32) * angles(-10, 14, -8) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.14, 0.32, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.74, -0.34, -0.22) * angles(-8, 22, -12) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.14, 0.34, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.30, -0.34, -0.36) * angles(-10, -8, 4) },
-			{ partType = "Normal",   tag = "Gab_armor",   size = V(0.14, 0.38, 0.08), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.52, -0.36, -0.32) * angles(-10, -14, 8) },
-			{ partType = "Normal",   tag = "Gab_gold",    size = V(0.14, 0.32, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.74, -0.34, -0.22) * angles(-8, -22, 12) },
+			-- Seis Tassetas / Pingentes Sob o Peitoral (3 Esq, 3 Dir) com pontas angulares corretas
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.16, 0.36, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.28, -0.34, -0.32) * angles(-10, 8, 180) },
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.16, 0.40, 0.08), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.50, -0.36, -0.28) * angles(-10, 16, 180) },
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.16, 0.34, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.70, -0.32, -0.18) * angles(-8, 28, 180) },
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.16, 0.36, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.28, -0.34, -0.32) * angles(-10, -8, 180) },
+			{ partType = "Wedge",    tag = "Gab_armor",      size = V(0.16, 0.40, 0.08), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.50, -0.36, -0.28) * angles(-10, -16, 180) },
+			{ partType = "Wedge",    tag = "Gab_gold",       size = V(0.16, 0.34, 0.08), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.70, -0.32, -0.18) * angles(-8, -28, 180) },
 		}
 	end
 
 	local function getGabrielAbdomenSpecs()
 		return {
-			-- Black Bodysuit Core + Intricate Gold Abdominal & Dorsal Filigree
-			{ partType = "Normal", tag = "Gab_static",   size = V(1.18, 0.84, 0.60), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = ID_CF },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.10, 0.78, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, -0.29) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.38, 0.08, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.20, 0.16, -0.28) * angles(0, 0, -24) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.38, 0.08, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.20, 0.16, -0.28) * angles(0, 0, 24) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.34, 0.08, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.18, -0.10, -0.28) * angles(0, 0, -24) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.34, 0.08, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.18, -0.10, -0.28) * angles(0, 0, 24) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.12, 0.76, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, 0.29) },
-			{ partType = "Normal", tag = "Gab_goldDeep", size = V(0.46, 0.08, 0.08), color = PALETTE.GOLD_DEEP,       mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.12, 0.29) },
+			-- Abdômen atlético preto com laterais chanfradas + filigrana dourada 3D
+			{ partType = "Normal", tag = "Gab_static",   size = V(1.08, 0.84, 0.56), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = ID_CF },
+			{ partType = "Wedge",  tag = "Gab_static",   size = V(0.54, 0.82, 0.18), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.56, 0, 0) * angles(0, 90, 0) },
+			{ partType = "Wedge",  tag = "Gab_static",   size = V(0.54, 0.82, 0.18), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.56, 0, 0) * angles(0, -90, 0) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.09, 0.80, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, -0.27) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.42, 0.07, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.22, 0.18, -0.26) * angles(0, 0, -24) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.42, 0.07, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.22, 0.18, -0.26) * angles(0, 0, 24) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.38, 0.07, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.20, -0.06, -0.26) * angles(0, 0, -24) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.38, 0.07, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.20, -0.06, -0.26) * angles(0, 0, 24) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.11, 0.78, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, 0.27) },
+			{ partType = "Normal", tag = "Gab_goldDeep", size = V(0.46, 0.08, 0.08), color = PALETTE.GOLD_DEEP,       mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.10, 0.27) },
 		}
 	end
 
 	local function getGabrielPelvisSpecs()
 		return {
-			-- Golden Waist Belt & Ellipsoid Buckle
-			{ partType = "Normal", tag = "Gab_static",   size = V(1.24, 0.42, 0.64), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(1.30, 0.18, 0.70), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.14, 0) },
-			{ partType = "Ball",   tag = "Gab_gold",     size = V(0.36, 0.24, 0.14), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.14, -0.35) },
-			{ partType = "Ball",   tag = "Gab_emissive", size = V(0.18, 0.12, 0.10), color = PALETTE.WING_CYAN,       mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, 0.14, -0.38) },
+			-- Cinto Dourado com Fivela Elipsoide & Núcleo Brilhante
+			{ partType = "Normal", tag = "Gab_static",     size = V(1.18, 0.44, 0.62), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.02, 0) },
+			{ partType = "Normal", tag = "Gab_gold",       size = V(1.26, 0.17, 0.68), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.14, 0) },
+			{ partType = "Ball",   tag = "Gab_gold",       size = V(0.38, 0.24, 0.14), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.14, -0.34) },
+			{ partType = "Ball",   tag = "Gab_emissive",   size = V(0.18, 0.12, 0.10), color = PALETTE.WING_CYAN,       mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0, 0.14, -0.37) },
 
-			-- Teal Angelic Loincloth (Front & Rear Tabards + Gold Trim)
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.46, 0.86, 0.08), color = PALETTE.LOINCLOTH_TEAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.34, -0.34) * angles(-6, 0, 0) },
-			{ partType = "Wedge",  tag = "Gab_static",   size = V(0.46, 0.24, 0.08), color = PALETTE.LOINCLOTH_TEAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.88, -0.39) * angles(180, 0, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.48, 0.07, 0.09), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.74, -0.38) * angles(-6, 0, 0) },
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.54, 0.94, 0.08), color = PALETTE.LOINCLOTH_TEAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.38, 0.34) * angles(8, 0, 0) },
+			-- Tanga / Estola Azul-Petróleo (Frente & Verso com ponta em V correta)
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.46, 0.84, 0.07), color = PALETTE.LOINCLOTH_TEAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.32, -0.35) * angles(-7, 0, 0) },
+			{ partType = "Wedge",  tag = "Gab_static",     size = V(0.46, 0.26, 0.07), color = PALETTE.LOINCLOTH_TEAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.86, -0.41) * angles(-7, 0, 180) },
+			{ partType = "Normal", tag = "Gab_gold",       size = V(0.06, 0.82, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.32, -0.36) * angles(-7, 0, 0) },
+			{ partType = "Normal", tag = "Gab_gold",       size = V(0.48, 0.06, 0.08), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.72, -0.39) * angles(-7, 0, 0) },
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.52, 0.92, 0.07), color = PALETTE.LOINCLOTH_TEAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.36, 0.35) * angles(8, 0, 0) },
+			{ partType = "Wedge",  tag = "Gab_static",     size = V(0.52, 0.24, 0.07), color = PALETTE.LOINCLOTH_TEAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.92, 0.42) * angles(188, 0, 0) },
 
-			-- Black Pleated Battle Skirt & Metallic Side Faulds
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.54, 0.70, 0.08), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.62, -0.26, 0.02) * angles(0, 90, 12) },
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.54, 0.70, 0.08), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.62, -0.26, 0.02) * angles(0, -90, -12) },
-			{ partType = "Wedge",  tag = "Gab_armor",    size = V(0.14, 0.56, 0.44), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.68, -0.14, -0.04) * angles(180, 90, -14) },
-			{ partType = "Wedge",  tag = "Gab_armor",    size = V(0.14, 0.56, 0.44), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.68, -0.14, -0.04) * angles(180, -90, 14) },
+			-- Saia de Batalha Plissada em 360° (frente-lateral, laterais, trás-lateral sem frestas)
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.38, 0.72, 0.07), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.44, -0.26, -0.28) * angles(-8, 28, -10) },
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.38, 0.72, 0.07), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.44, -0.26, -0.28) * angles(-8, -28, 10) },
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.52, 0.74, 0.07), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.62, -0.26, 0.02) * angles(0, 90, 12) },
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.52, 0.74, 0.07), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.62, -0.26, 0.02) * angles(0, -90, -12) },
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.42, 0.74, 0.07), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.44, -0.26, 0.30) * angles(8, -26, -10) },
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.42, 0.74, 0.07), color = PALETTE.SKIRT_CHARCOAL,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.44, -0.26, 0.30) * angles(8, 26, 10) },
 
-			-- Twin Rectangular Scabbards on Right Hip ("Justice is Splendor" / "Splendor is Justice")
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.12, 0.20, 1.96), color = PALETTE.SCABBARD_BLACK,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.76, -0.22, 0.36) * angles(-22, -10, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.14, 0.06, 1.84), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.77, -0.22, 0.36) * angles(-22, -10, 0) },
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.12, 0.20, 1.96), color = PALETTE.SCABBARD_BLACK,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.72, -0.38, 0.44) * angles(-32, -8, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.14, 0.06, 1.84), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.73, -0.38, 0.44) * angles(-32, -8, 0) },
+			-- Escarcelas / Faulds Metálicas Prateadas e Douradas sobre os Quadris
+			{ partType = "Wedge",  tag = "Gab_armor",      size = V(0.46, 0.56, 0.14), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.66, -0.14, 0.00) * angles(0, 90, 168) },
+			{ partType = "Wedge",  tag = "Gab_armor",      size = V(0.46, 0.56, 0.14), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.66, -0.14, 0.00) * angles(0, -90, 192) },
+			{ partType = "Normal", tag = "Gab_gold",       size = V(0.08, 0.50, 0.44), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.68, -0.12, 0.00) * angles(0, 0, -12) },
+			{ partType = "Normal", tag = "Gab_gold",       size = V(0.08, 0.50, 0.44), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.68, -0.12, 0.00) * angles(0, 0, 12) },
+
+			-- Bainhas Gêmeas Retangulares no Quadril Direito ("Justice is Splendor" / "Splendor is Justice")
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.11, 0.20, 2.02), color = PALETTE.SCABBARD_BLACK,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.76, -0.22, 0.38) * angles(-22, -10, 0) },
+			{ partType = "Normal", tag = "Gab_gold",       size = V(0.13, 0.06, 1.88), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.77, -0.22, 0.38) * angles(-22, -10, 0) },
+			{ partType = "Normal", tag = "Gab_static",     size = V(0.11, 0.20, 2.02), color = PALETTE.SCABBARD_BLACK,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.72, -0.38, 0.46) * angles(-32, -8, 0) },
+			{ partType = "Normal", tag = "Gab_gold",       size = V(0.13, 0.06, 1.88), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.73, -0.38, 0.46) * angles(-32, -8, 0) },
 		}
 	end
 
 	local function getGabrielScabbardHiltSpecs()
 		return {
-			-- Justice & Splendor Hilts Protruding Forward from Right-Hip Scabbards (hidden when drawn)
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.10, 0.42, 0.14), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.76, 0.16, -0.58) * angles(-22, -10, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.10, 0.10, 0.42), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.76, 0.24, -0.78) * angles(-22, -10, 0) },
-			{ partType = "Normal", tag = "Gab_emissive", size = V(0.12, 0.12, 0.12), color = PALETTE.JUSTICE_BLADE,   mat = Enum.Material.Neon,          trans = 0.05, relCF = C(0.76, 0.30, -0.96) * angles(-22, -10, 0) },
-			{ partType = "Normal", tag = "Gab_emissive", size = V(0.10, 0.42, 0.14), color = PALETTE.JUSTICE_BLADE,   mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.72, 0.12, -0.44) * angles(-32, -8, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.10, 0.10, 0.42), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.72, 0.24, -0.62) * angles(-32, -8, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.12, 0.12, 0.12), color = PALETTE.SPLENDOR_BLADE,  mat = Enum.Material.Neon,          trans = 0.05, relCF = C(0.72, 0.34, -0.78) * angles(-32, -8, 0) },
+			-- Empunhaduras de Justice & Splendor saindo das bainhas (ocultas quando sacadas em Enraged/Ecstasy)
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.09, 0.14, 0.44), color = PALETTE.GOLD_BRIGHT,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.76, 0.14, -0.60) * angles(-22, -10, 0) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.10, 0.44, 0.10), color = PALETTE.GOLD_BRIGHT,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.76, 0.10, -0.46) * angles(-22, -10, 0) },
+			{ partType = "Normal", tag = "Gab_emissive", size = V(0.12, 0.12, 0.12), color = PALETTE.JUSTICE_BLADE,  mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0.76, 0.24, -0.84) * angles(-22, -10, 0) },
+
+			{ partType = "Normal", tag = "Gab_emissive", size = V(0.09, 0.14, 0.44), color = PALETTE.JUSTICE_BLADE,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.72, 0.12, -0.46) * angles(-32, -8, 0) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.10, 0.44, 0.10), color = PALETTE.GOLD_BRIGHT,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.72, 0.06, -0.32) * angles(-32, -8, 0) },
+			{ partType = "Normal", tag = "Gab_gold",     size = V(0.12, 0.12, 0.12), color = PALETTE.SPLENDOR_BLADE, mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0.72, 0.26, -0.66) * angles(-32, -8, 0) },
 		}
 	end
 
 	local function getGabrielUpperArmSpecs(side)
+		-- Lado Direito (side = 1); espelhado automaticamente para a Esquerda
 		local rightSpecs = {
-			-- Winged Layered Golden Pauldron (3-tier ceremonial shoulder armor)
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.68, 0.44, 0.72), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.10, 0.04, 0) * angles(0, 0, -10) },
-			{ partType = "Wedge",  tag = "Gab_gold",     size = V(0.62, 0.46, 0.44), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.28, 0.34, 0) * angles(0, 90, 26) },
-			{ partType = "Wedge",  tag = "Gab_armor",    size = V(0.56, 0.30, 0.34), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.16, 0.22, 0) * angles(0, 90, 12) },
-			{ partType = "Normal", tag = "Gab_goldDeep", size = V(0.58, 0.20, 0.62), color = PALETTE.GOLD_DEEP,       mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.08, -0.22, 0) * angles(0, 0, -14) },
+			-- Ombreira Dourada Alada em 3 Camadas
+			{ partType = "Normal", tag = "Gab_gold",       size = V(0.64, 0.42, 0.68), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.10, 0.04, 0) * angles(0, 0, -10) },
+			{ partType = "Wedge",  tag = "Gab_gold",       size = V(0.58, 0.44, 0.56), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.24, 0.34, 0) * angles(0, -90, 22) },
+			{ partType = "Wedge",  tag = "Gab_armor",      size = V(0.52, 0.28, 0.42), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.14, 0.22, 0) * angles(0, -90, 10) },
+			{ partType = "Normal", tag = "Gab_goldDeep",   size = V(0.56, 0.16, 0.60), color = PALETTE.GOLD_DEEP,       mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.08, -0.20, 0) * angles(0, 0, -12) },
 
-			-- Black Undersuit Bicep + Gold Armband + Elbow Couters
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.42, 0.96, 0.42), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.54, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.46, 0.14, 0.46), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.60, 0) },
-			{ partType = "Ball",   tag = "Gab_gold",     size = V(0.36, 0.36, 0.36), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -GAB_UPPER_ARM_LEN, 0.04) },
-			{ partType = "Wedge",  tag = "Gab_armor",    size = V(0.32, 0.26, 0.22), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.06, -GAB_UPPER_ARM_LEN + 0.08, 0.16) * angles(0, 180, 0) },
+			-- Bíceps do Traje Preto + Bracelete Dourado + Cotoveleira Pontuda
+			{ partType = "Cylinder", tag = "Gab_static",   size = V(0.96, 0.40, 0.40), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.54, 0) * angles(0, 0, 90) },
+			{ partType = "Cylinder", tag = "Gab_gold",     size = V(0.14, 0.44, 0.44), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.58, 0) * angles(0, 0, 90) },
+			{ partType = "Ball",   tag = "Gab_gold",       size = V(0.36, 0.36, 0.36), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -GAB_UPPER_ARM_LEN, 0.04) },
+			{ partType = "Wedge",  tag = "Gab_armor",      size = V(0.30, 0.28, 0.22), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.04, -GAB_UPPER_ARM_LEN + 0.08, 0.16) * angles(0, 180, 0) },
 		}
 		if side == 1 then return rightSpecs end
 		local leftSpecs = {}
@@ -638,12 +691,12 @@ return function(Core)
 
 	local function getGabrielForearmSpecs(side)
 		local rightSpecs = {
-			-- Ornate Golden Gauntlet Extending to Elbow + Vambrace Blade Fin
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.40, 0.96, 0.42), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.50, 0) },
-			{ partType = "Normal", tag = "Gab_armor",    size = V(0.24, 0.72, 0.46), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.02, -0.50, 0) },
-			{ partType = "Wedge",  tag = "Gab_gold",     size = V(0.14, 0.78, 0.24), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.22, -0.44, 0.04) * angles(180, -90, 0) },
-			{ partType = "Normal", tag = "Gab_goldDeep", size = V(0.44, 0.14, 0.46), color = PALETTE.GOLD_DEEP,       mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.94, 0) },
-			{ partType = "Normal", tag = "Gab_emissive", size = V(0.08, 0.56, 0.08), color = PALETTE.WING_CYAN,       mat = Enum.Material.Neon,          trans = 0.08, relCF = C(0.19, -0.50, -0.08) },
+			-- Manopla Dourada Esculpida até o Cotovelo + Lâmina Lateral do Braçal (voltada para fora!)
+			{ partType = "Normal",   tag = "Gab_gold",     size = V(0.38, 0.94, 0.40), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.50, 0) },
+			{ partType = "Normal",   tag = "Gab_armor",    size = V(0.22, 0.74, 0.44), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.02, -0.50, 0) },
+			{ partType = "Wedge",    tag = "Gab_gold",     size = V(0.24, 0.80, 0.16), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.22, -0.44, 0.02) * angles(0, -90, 0) },
+			{ partType = "Normal",   tag = "Gab_goldDeep", size = V(0.42, 0.14, 0.44), color = PALETTE.GOLD_DEEP,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.94, 0) },
+			{ partType = "Normal",   tag = "Gab_emissive", size = V(0.07, 0.56, 0.07), color = PALETTE.WING_CYAN,    mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0.18, -0.50, -0.10) },
 		}
 		if side == 1 then return rightSpecs end
 		local leftSpecs = {}
@@ -658,10 +711,10 @@ return function(Core)
 
 	local function getGabrielHandSpecs(side)
 		local rightSpecs = {
-			{ partType = "Normal", tag = "Gab_gold",   size = V(0.32, 0.24, 0.34), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.14, 0) },
-			{ partType = "Normal", tag = "Gab_armor",  size = V(0.34, 0.10, 0.36), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.02, -0.22, -0.02) },
-			{ partType = "Normal", tag = "Gab_gold",   size = V(0.30, 0.12, 0.20), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.30, -0.10) * angles(-26, 0, 0) },
-			{ partType = "Normal", tag = "Gab_static", size = V(0.11, 0.20, 0.12), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.17, -0.20, -0.14) * angles(-34, 0, 26) },
+			{ partType = "Normal", tag = "Gab_gold",   size = V(0.30, 0.24, 0.32), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.14, 0) },
+			{ partType = "Normal", tag = "Gab_armor",  size = V(0.32, 0.10, 0.34), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.02, -0.22, -0.02) },
+			{ partType = "Normal", tag = "Gab_gold",   size = V(0.28, 0.12, 0.18), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.30, -0.10) * angles(-26, 0, 0) },
+			{ partType = "Normal", tag = "Gab_static", size = V(0.10, 0.20, 0.11), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(-0.16, -0.20, -0.13) * angles(-34, 0, 26) },
 		}
 		if side == 1 then return rightSpecs end
 		local leftSpecs = {}
@@ -676,11 +729,12 @@ return function(Core)
 
 	local function getGabrielThighSpecs(side)
 		local rightSpecs = {
-			{ partType = "Normal", tag = "Gab_static",   size = V(0.52, 1.18, 0.54), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.60, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.08, 0.96, 0.56), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.24, -0.58, 0) },
-			{ partType = "Wedge",  tag = "Gab_armor",    size = V(0.46, 0.68, 0.18), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.78, -0.24) * angles(180, 0, 0) },
-			{ partType = "Normal", tag = "Gab_goldDeep", size = V(0.54, 0.12, 0.56), color = PALETTE.GOLD_DEEP,       mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -1.08, 0) },
-			{ partType = "Ball",   tag = "Gab_gold",     size = V(0.36, 0.36, 0.36), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -GAB_THIGH_LEN, 0) },
+			-- Coxa do traje preto + placa frontal da coxa (cuisse) apontando corretamente para baixo/frente
+			{ partType = "Cylinder", tag = "Gab_static",   size = V(1.16, 0.50, 0.50), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.58, 0) * angles(0, 0, 90) },
+			{ partType = "Normal",   tag = "Gab_gold",     size = V(0.08, 0.94, 0.50), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.22, -0.56, 0) },
+			{ partType = "Wedge",    tag = "Gab_armor",    size = V(0.42, 0.70, 0.18), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.78, -0.22) * angles(0, 0, 180) },
+			{ partType = "Cylinder", tag = "Gab_goldDeep", size = V(0.14, 0.52, 0.52), color = PALETTE.GOLD_DEEP,       mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -1.06, 0) * angles(0, 0, 90) },
+			{ partType = "Ball",     tag = "Gab_gold",     size = V(0.36, 0.36, 0.36), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -GAB_THIGH_LEN, 0) },
 		}
 		if side == 1 then return rightSpecs end
 		local leftSpecs = {}
@@ -695,13 +749,14 @@ return function(Core)
 
 	local function getGabrielShinSpecs(side)
 		local rightSpecs = {
-			-- Winged Golden Knee Poleyn + Ornate Greaves
-			{ partType = "Wedge",  tag = "Gab_gold",     size = V(0.34, 0.30, 0.24), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.04, -0.22) },
-			{ partType = "Wedge",  tag = "Gab_gold",     size = V(0.14, 0.34, 0.22), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.22, 0.08, 0) * angles(0, -90, 18) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.44, 1.12, 0.46), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.60, 0) },
-			{ partType = "Wedge",  tag = "Gab_armor",    size = V(0.24, 0.96, 0.20), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.60, -0.22) * angles(180, 0, 0) },
-			{ partType = "Wedge",  tag = "Gab_goldDeep", size = V(0.28, 0.56, 0.20), color = PALETTE.GOLD_DEEP,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.44, 0.22) * angles(0, 180, 0) },
-			{ partType = "Normal", tag = "Gab_gold",     size = V(0.48, 0.14, 0.50), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -GAB_SHIN_LEN + 0.06, 0) },
+			-- Joelheira Alada Dourada + Caneleira Esculpida (greaves)
+			{ partType = "Wedge",    tag = "Gab_gold",     size = V(0.32, 0.28, 0.22), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.08, -0.22) },
+			{ partType = "Wedge",    tag = "Gab_gold",     size = V(0.32, 0.24, 0.22), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.18, -0.22) * angles(0, 0, 180) },
+			{ partType = "Wedge",    tag = "Gab_gold",     size = V(0.22, 0.36, 0.14), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0.22, 0.08, 0) * angles(0, -90, 16) },
+			{ partType = "Normal",   tag = "Gab_gold",     size = V(0.42, 1.12, 0.44), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.60, 0) },
+			{ partType = "Wedge",    tag = "Gab_armor",    size = V(0.24, 0.96, 0.18), color = PALETTE.ARMOR_SILVER, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.62, -0.22) * angles(0, 0, 180) },
+			{ partType = "Wedge",    tag = "Gab_goldDeep", size = V(0.28, 0.62, 0.20), color = PALETTE.GOLD_DEEP,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.44, 0.22) * angles(180, 0, 0) },
+			{ partType = "Normal",   tag = "Gab_gold",     size = V(0.46, 0.14, 0.48), color = PALETTE.GOLD_BRIGHT,  mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -GAB_SHIN_LEN + 0.06, 0) },
 		}
 		if side == 1 then return rightSpecs end
 		local leftSpecs = {}
@@ -716,103 +771,154 @@ return function(Core)
 
 	local function getGabrielFootSpecs()
 		return {
-			-- Pointed Angelic Golden Sabatons (sole resting flush at -0.38)
-			{ partType = "Normal", tag = "Gab_gold",   size = V(0.38, 0.18, 0.48), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.10, -0.02) },
-			{ partType = "Wedge",  tag = "Gab_armor",  size = V(0.36, 0.20, 0.44), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.18, -0.36) },
-			{ partType = "Wedge",  tag = "Gab_gold",   size = V(0.32, 0.14, 0.32), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.31, -0.62) },
-			{ partType = "Normal", tag = "Gab_static", size = V(0.40, 0.08, 0.78), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.34, -0.22) },
+			-- Sabaton Angélico Pontiagudo (sola alinhada exatamente em Y = -0.38)
+			{ partType = "Normal", tag = "Gab_gold",   size = V(0.36, 0.18, 0.46), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.10, -0.02) },
+			{ partType = "Wedge",  tag = "Gab_armor",  size = V(0.34, 0.20, 0.44), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.18, -0.36) },
+			{ partType = "Wedge",  tag = "Gab_gold",   size = V(0.28, 0.14, 0.34), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.31, -0.64) },
+			{ partType = "Normal", tag = "Gab_static", size = V(0.36, 0.07, 0.72), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.345, -0.22) },
 		}
 	end
 
 	local function getGabrielWingSpecs()
-		-- 6 Translucent Sweeping Angelic Light Wing Blades (3 Left, 3 Right; dual-layer for Ecstasy Blue+Gold!)
+		-- 6 Plumas de Luz Translúcidas de Grande Envergadura (~10.5 studs) + Longarina Dourada/Ciano
+		-- Cada pena é esculpida com dupla cunha (espigão afiado na base e na ponta!) + nervura central luminosa
 		local wingDefs = {
-			{ key = "wingL1", side = -1, len = 4.65, width = 0.62, offset = V(0, 0.0, 0) },
-			{ key = "wingL2", side = -1, len = 3.90, width = 0.54, offset = V(0, 0.0, 0) },
-			{ key = "wingL3", side = -1, len = 2.95, width = 0.44, offset = V(0, 0.0, 0) },
-			{ key = "wingR1", side = 1,  len = 4.65, width = 0.62, offset = V(0, 0.0, 0) },
-			{ key = "wingR2", side = 1,  len = 3.90, width = 0.54, offset = V(0, 0.0, 0) },
-			{ key = "wingR3", side = 1,  len = 2.95, width = 0.44, offset = V(0, 0.0, 0) },
+			{ key = "wingL1", side = -1, len = 5.40, width = 0.76, hasSpar = true },
+			{ key = "wingL2", side = -1, len = 4.60, width = 0.64, hasSpar = false },
+			{ key = "wingL3", side = -1, len = 3.55, width = 0.52, hasSpar = false },
+			{ key = "wingR1", side = 1,  len = 5.40, width = 0.76, hasSpar = true },
+			{ key = "wingR2", side = 1,  len = 4.60, width = 0.64, hasSpar = false },
+			{ key = "wingR3", side = 1,  len = 3.55, width = 0.52, hasSpar = false },
 		}
 		local specs = {}
 		for _, w in ipairs(wingDefs) do
-			-- Translucent Outer Light Feather
+			local halfW = w.width * 0.5
+			-- Borda superior da pena (afunila para trás +Z e para cima +Y? Não: flat bottom em y=0, inclinando até a ponta +Z!)
 			specs[#specs + 1] = {
 				key = w.key,
 				partType = "Wedge",
 				tag = "Gab_wingOut",
-				size = V(0.08, w.width, w.len),
+				size = V(0.07, halfW, w.len),
 				color = PALETTE.WING_CYAN,
 				mat = Enum.Material.Neon,
-				trans = 0.28,
-				relCF = C(0, 0, w.len * 0.5) * angles(0, 180, 0),
+				trans = 0.30,
+				relCF = C(0, halfW * 0.5, w.len * 0.5) * angles(0, 180, 0),
 			}
-			-- Bright Inner Feather Spine / Trim (switches Gold in Ecstasy Mode!)
+			-- Borda inferior simétrica da pena (encontra exatamente na linha central y = 0 formando ponta de espada!)
+			specs[#specs + 1] = {
+				key = w.key,
+				partType = "Wedge",
+				tag = "Gab_wingOut",
+				size = V(0.07, halfW, w.len),
+				color = PALETTE.WING_CYAN,
+				mat = Enum.Material.Neon,
+				trans = 0.30,
+				relCF = C(0, -halfW * 0.5, w.len * 0.5) * angles(180, 0, 0),
+			}
+			-- Nervura Central Brilhante (muda para DOURADO no modo Ecstasy!)
 			specs[#specs + 1] = {
 				key = w.key,
 				partType = "Normal",
 				tag = "Gab_wingIn",
-				size = V(0.11, w.width * 0.34, w.len * 0.88),
+				size = V(0.10, w.width * 0.16, w.len * 0.86),
 				color = PALETTE.WING_CYAN_DEEP,
 				mat = Enum.Material.Neon,
-				trans = 0.12,
-				relCF = C(0, w.width * 0.24, w.len * 0.44),
+				trans = 0.06,
+				relCF = C(0, 0, w.len * 0.44),
 			}
+			-- Ombro/Longarina luminosa da asa superior principal
+			if w.hasSpar then
+				specs[#specs + 1] = {
+					key = w.key,
+					partType = "Normal",
+					tag = "Gab_wingIn",
+					size = V(0.14, 0.22, w.len * 0.48),
+					color = PALETTE.WING_CYAN_DEEP,
+					mat = Enum.Material.Neon,
+					trans = 0.04,
+					relCF = C(0, halfW * 0.55, w.len * 0.22) * angles(-6, 0, 0),
+				}
+			end
 		end
 		return specs
 	end
 
-	local function getSwordSpecs(keyName, bladeCol, edgeCol, guardCol)
-		-- Oriented along -Z from hand grip (Y=0) -> tip at -Z=3.55
+	local function getLightRapierSpecs()
+		-- Florete / Sabre de Luz Dourado (usado no combo LMB de Judge of Hell sem sacar Justice & Splendor!)
 		return {
-			{ key = keyName, partType = "Normal", tag = "Gab_static", size = V(0.11, 0.11, 0.68), color = PALETTE.SCABBARD_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0, 0.12) },
-			{ key = keyName, partType = "Ball",   tag = "Gab_gold",   size = V(0.20, 0.20, 0.20), color = PALETTE.GOLD_BRIGHT,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0, 0.48) },
-			-- Spiral Crossguard
-			{ key = keyName, partType = "Normal", tag = "Gab_static", size = V(0.14, 0.72, 0.14), color = guardCol,               mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0, -0.24) * angles(14, 0, 0) },
-			-- Radiant Blade + Sharp Tip
-			{ key = keyName, partType = "Normal", tag = "Gab_static", size = V(0.08, 0.24, 2.72), color = bladeCol,               mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0, 0, -1.64) },
-			{ key = keyName, partType = "Wedge",  tag = "Gab_static", size = V(0.08, 0.24, 0.62), color = edgeCol,                mat = Enum.Material.Neon,          trans = 0.00, relCF = C(0, 0, -3.30) },
+			{ key = "rapier", partType = "Cylinder", tag = "Gab_static", size = V(0.68, 0.09, 0.09), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0, 0, 0.12) * angles(0, 90, 0) },
+			{ key = "rapier", partType = "Ball",     tag = "Gab_static", size = V(0.18, 0.18, 0.18), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0, 0.48) },
+			-- Guarda em arco curvo + lâmina fina e ponta dupla simétrica
+			{ partType = "Normal", key = "rapier", tag = "Gab_static", size = V(0.12, 0.62, 0.12), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0, 0, -0.22) },
+			{ partType = "Normal", key = "rapier", tag = "Gab_static", size = V(0.06, 0.16, 2.55), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.12, relCF = C(0, 0, -1.52) },
+			{ partType = "Normal", key = "rapier", tag = "Gab_static", size = V(0.08, 0.07, 2.45), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0, -1.48) },
+			{ partType = "Wedge",  key = "rapier", tag = "Gab_static", size = V(0.06, 0.08, 0.72), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0.04, -3.15) },
+			{ partType = "Wedge",  key = "rapier", tag = "Gab_static", size = V(0.06, 0.08, 0.72), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, -0.04, -3.15) * angles(0, 0, 180) },
+		}
+	end
+
+	local function getSwordSpecs(keyName, bladeCol, edgeCol, guardCol)
+		-- Justice & Splendor (Ato II): punho com pomo em gancho, guarda espiral e lâmina dupla biselada
+		return {
+			{ key = keyName, partType = "Cylinder", tag = "Gab_static", size = V(0.68, 0.10, 0.10), color = PALETTE.SCABBARD_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0, 0.12) * angles(0, 90, 0) },
+			-- Pomo em gancho (hooked pommel)
+			{ key = keyName, partType = "Wedge",    tag = "Gab_gold",   size = V(0.12, 0.24, 0.26), color = PALETTE.GOLD_BRIGHT,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.06, 0.56) * angles(0, 180, 0) },
+			-- Guarda em espiral esculpida (spiral crossguard)
+			{ key = keyName, partType = "Normal",   tag = "Gab_static", size = V(0.12, 0.78, 0.12), color = guardCol,               mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0, -0.24) * angles(12, 0, 0) },
+			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.12, 0.24, 0.24), color = guardCol,               mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.38, -0.34) },
+			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.12, 0.24, 0.24), color = guardCol,               mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.38, -0.14) * angles(180, 0, 0) },
+			-- Lâmina radiante + canal central brilhante + ponta dupla simétrica
+			{ key = keyName, partType = "Normal",   tag = "Gab_static", size = V(0.07, 0.26, 2.74), color = bladeCol,               mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, 0, -1.66) },
+			{ key = keyName, partType = "Normal",   tag = "Gab_static", size = V(0.09, 0.10, 2.58), color = edgeCol,                mat = Enum.Material.Neon,          trans = 0.00, relCF = C(0, 0, -1.58) },
+			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.07, 0.13, 0.72), color = edgeCol,                mat = Enum.Material.Neon,          trans = 0.00, relCF = C(0, 0.065, -3.38) },
+			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.07, 0.13, 0.72), color = edgeCol,                mat = Enum.Material.Neon,          trans = 0.00, relCF = C(0, -0.065, -3.38) * angles(0, 0, 180) },
 		}
 	end
 
 	local function getSpearSpecs()
 		return {
-			{ key = "spear", partType = "Cylinder", tag = "Gab_static", size = V(6.40, 0.13, 0.13), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0, -1.35) * angles(0, 90, 0), light = true, lightColor = PALETTE.LIGHT_GOLD },
-			{ key = "spear", partType = "Normal",   tag = "Gab_static", size = V(0.22, 0.22, 5.20), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.18, relCF = C(0, 0, -1.35) },
-			{ key = "spear", partType = "Wedge",    tag = "Gab_static", size = V(0.12, 0.44, 1.32), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0, -5.00) },
-			{ key = "spear", partType = "Normal",   tag = "Gab_static", size = V(0.92, 0.14, 0.22), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0, 0, -4.18) * angles(0, 0, 45) },
-			{ key = "spear", partType = "Normal",   tag = "Gab_static", size = V(0.16, 0.48, 0.22), color = PALETTE.WING_CYAN,  mat = Enum.Material.Neon, trans = 0.10, relCF = C(0, 0, -4.18) },
+			{ key = "spear", partType = "Cylinder", tag = "Gab_static", size = V(6.60, 0.14, 0.14), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0, -1.40) * angles(0, 90, 0), light = true, lightColor = PALETTE.LIGHT_GOLD },
+			{ key = "spear", partType = "Normal",   tag = "Gab_static", size = V(0.22, 0.22, 5.20), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.18, relCF = C(0, 0, -1.40) },
+			-- Ponta dupla simétrica da Lança de Luz
+			{ key = "spear", partType = "Wedge",    tag = "Gab_static", size = V(0.11, 0.26, 1.48), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0.13, -5.24) },
+			{ key = "spear", partType = "Wedge",    tag = "Gab_static", size = V(0.11, 0.26, 1.48), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, -0.13, -5.24) * angles(0, 0, 180) },
+			{ key = "spear", partType = "Normal",   tag = "Gab_static", size = V(0.96, 0.14, 0.22), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0, 0, -4.38) * angles(0, 0, 45) },
+			{ key = "spear", partType = "Normal",   tag = "Gab_static", size = V(0.16, 0.56, 0.22), color = PALETTE.WING_CYAN,  mat = Enum.Material.Neon, trans = 0.08, relCF = C(0, 0, -4.38) },
 		}
 	end
 
 	local function getGreatswordSpecs()
 		return {
-			{ key = "gs", partType = "Normal", tag = "Gab_static", size = V(0.14, 0.14, 0.96), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.05, relCF = C(0, 0, 0.16) },
-			{ key = "gs", partType = "Normal", tag = "Gab_static", size = V(0.18, 1.28, 0.20), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0, 0, -0.34) },
-			{ key = "gs", partType = "Normal", tag = "Gab_static", size = V(0.10, 0.56, 4.10), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.08, relCF = C(0, 0, -2.44), light = true, lightColor = PALETTE.LIGHT_GOLD },
-			{ key = "gs", partType = "Normal", tag = "Gab_static", size = V(0.13, 0.24, 3.90), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0, -2.38) },
-			{ key = "gs", partType = "Wedge",  tag = "Gab_static", size = V(0.10, 0.56, 0.88), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 0, -4.92) },
+			{ key = "gs", partType = "Cylinder", tag = "Gab_static", size = V(1.00, 0.14, 0.14), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.05, relCF = C(0, 0, 0.16) * angles(0, 90, 0) },
+			{ key = "gs", partType = "Normal",   tag = "Gab_static", size = V(0.18, 1.38, 0.20), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0, 0, -0.34) },
+			{ key = "gs", partType = "Normal",   tag = "Gab_static", size = V(0.10, 0.58, 4.15), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.10, relCF = C(0, 0, -2.48), light = true, lightColor = PALETTE.LIGHT_GOLD },
+			{ key = "gs", partType = "Normal",   tag = "Gab_static", size = V(0.13, 0.24, 3.96), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0, -2.42) },
+			-- Ponta dupla simétrica do Montante de Luz
+			{ key = "gs", partType = "Wedge",    tag = "Gab_static", size = V(0.10, 0.29, 0.96), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0.145, -5.02) },
+			{ key = "gs", partType = "Wedge",    tag = "Gab_static", size = V(0.10, 0.29, 0.96), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, -0.145, -5.02) * angles(0, 0, 180) },
 		}
 	end
 
 	local function getAxeSpecs(keyName)
 		return {
-			{ key = keyName, partType = "Cylinder", tag = "Gab_static", size = V(2.90, 0.12, 0.12), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0, -0.75) * angles(0, 90, 0) },
-			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.12, 0.96, 1.15), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0.42, -1.96) * angles(180, 0, 0) },
-			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.12, 0.96, 1.15), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, -0.42, -1.96) },
-			{ key = keyName, partType = "Normal",   tag = "Gab_static", size = V(0.15, 1.56, 0.24), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 0, -2.42) },
+			{ key = keyName, partType = "Cylinder", tag = "Gab_static", size = V(3.00, 0.12, 0.12), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0, -0.78) * angles(0, 90, 0) },
+			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.11, 0.98, 1.18), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.08, relCF = C(0, 0.44, -2.02) * angles(180, 0, 0) },
+			{ key = keyName, partType = "Wedge",    tag = "Gab_static", size = V(0.11, 0.98, 1.18), color = PALETTE.LIGHT_GOLD, mat = Enum.Material.Neon, trans = 0.08, relCF = C(0, -0.44, -2.02) },
+			{ key = keyName, partType = "Normal",   tag = "Gab_static", size = V(0.14, 1.62, 0.24), color = PALETTE.LIGHT_CORE, mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 0, -2.50) },
 		}
 	end
 
 	local function getCombinedThrownSwordsSpecs()
 		return {
-			-- Justice + Splendor Interlocked into a Spinning Holy Twin-Blade Wheel
-			{ key = "wheel", partType = "Normal", tag = "Gab_static", size = V(0.10, 0.26, 3.00), color = PALETTE.JUSTICE_BLADE,  mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 0, -1.65), light = true, lightColor = PALETTE.WING_CYAN },
-			{ key = "wheel", partType = "Wedge",  tag = "Gab_static", size = V(0.10, 0.26, 0.65), color = PALETTE.JUSTICE_EDGE,   mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0, -3.45) },
-			{ key = "wheel", partType = "Normal", tag = "Gab_static", size = V(0.10, 0.26, 3.00), color = PALETTE.SPLENDOR_BLADE, mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 0, 1.65) },
-			{ key = "wheel", partType = "Wedge",  tag = "Gab_static", size = V(0.10, 0.26, 0.65), color = PALETTE.SPLENDOR_EDGE,  mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0, 3.45) * angles(0, 180, 0) },
-			{ key = "wheel", partType = "Normal", tag = "Gab_static", size = V(0.86, 0.16, 0.26), color = PALETTE.GOLD_BRIGHT,    mat = Enum.Material.Neon, trans = 0.02, relCF = ID_CF },
-			{ key = "wheel", partType = "Cylinder", tag = "Gab_static", size = V(0.08, 6.20, 6.20), color = PALETTE.LIGHT_CORE,   mat = Enum.Material.Neon, trans = 0.68, relCF = angles(0, 0, 90) },
+			-- Justice + Splendor entrelaçadas em roda giratória de luz divina
+			{ key = "wheel", partType = "Normal",   tag = "Gab_static", size = V(0.09, 0.26, 3.00), color = PALETTE.JUSTICE_BLADE,  mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 0, -1.65), light = true, lightColor = PALETTE.WING_CYAN },
+			{ key = "wheel", partType = "Wedge",    tag = "Gab_static", size = V(0.09, 0.13, 0.68), color = PALETTE.JUSTICE_EDGE,   mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0.065, -3.48) },
+			{ key = "wheel", partType = "Wedge",    tag = "Gab_static", size = V(0.09, 0.13, 0.68), color = PALETTE.JUSTICE_EDGE,   mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, -0.065, -3.48) * angles(0, 0, 180) },
+			{ key = "wheel", partType = "Normal",   tag = "Gab_static", size = V(0.09, 0.26, 3.00), color = PALETTE.SPLENDOR_BLADE, mat = Enum.Material.Neon, trans = 0.02, relCF = C(0, 0, 1.65) },
+			{ key = "wheel", partType = "Wedge",    tag = "Gab_static", size = V(0.09, 0.13, 0.68), color = PALETTE.SPLENDOR_EDGE,  mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, 0.065, 3.48) * angles(0, 180, 0) },
+			{ key = "wheel", partType = "Wedge",    tag = "Gab_static", size = V(0.09, 0.13, 0.68), color = PALETTE.SPLENDOR_EDGE,  mat = Enum.Material.Neon, trans = 0.00, relCF = C(0, -0.065, 3.48) * angles(180, 0, 0) },
+			{ key = "wheel", partType = "Normal",   tag = "Gab_static", size = V(0.86, 0.16, 0.26), color = PALETTE.GOLD_BRIGHT,    mat = Enum.Material.Neon, trans = 0.02, relCF = ID_CF },
+			{ key = "wheel", partType = "Cylinder", tag = "Gab_static", size = V(0.08, 6.40, 6.40), color = PALETTE.LIGHT_CORE,     mat = Enum.Material.Neon, trans = 0.68, relCF = angles(0, 0, 90) },
 		}
 	end
 
@@ -825,13 +931,23 @@ return function(Core)
 				key = key,
 				partType = "Normal",
 				tag = "Gab_spiral",
-				size = V(0.09, 0.16, 2.15),
+				size = V(0.08, 0.16, 1.95),
 				color = col,
 				mat = Enum.Material.Neon,
 				trans = 0.04,
-				relCF = C(0, 0, -0.80),
+				relCF = C(0, 0, -0.72),
 				light = (i == 1),
 				lightColor = PALETTE.LIGHT_GOLD,
+			}
+			specs[#specs + 1] = {
+				key = key,
+				partType = "Wedge",
+				tag = "Gab_spiral",
+				size = V(0.08, 0.16, 0.56),
+				color = PALETTE.LIGHT_CORE,
+				mat = Enum.Material.Neon,
+				trans = 0.00,
+				relCF = C(0, 0, -1.96),
 			}
 			specs[#specs + 1] = {
 				key = key,
@@ -841,14 +957,14 @@ return function(Core)
 				color = PALETTE.LIGHT_CORE,
 				mat = Enum.Material.Neon,
 				trans = 0.02,
-				relCF = C(0, 0, 0.25),
+				relCF = C(0, 0, 0.28),
 			}
 		end
 		return specs
 	end
 
 	-------------------------------------------------------------------
-	-- TARGETING & FACING HELPERS
+	-- AUXILIARES DE ALVO E ORIENTAÇÃO
 	-------------------------------------------------------------------
 	local function findTargetsInRadius(c, originPos, radius)
 		local hits = {}
@@ -914,14 +1030,15 @@ return function(Core)
 		local colorBatch = {}
 
 		local tagMap = {
-			Gab_armor    = fc.armor,
-			Gab_gold     = fc.gold,
-			Gab_goldDeep = fc.goldDeep,
-			Gab_wingOut  = fc.wingOut,
-			Gab_wingIn   = fc.wingIn,
-			Gab_haloOut  = fc.haloOut,
-			Gab_haloIn   = fc.haloIn,
-			Gab_emissive = fc.emissive,
+			Gab_armor      = fc.armor,
+			Gab_armorShade = fc.armorShade,
+			Gab_gold       = fc.gold,
+			Gab_goldDeep   = fc.goldDeep,
+			Gab_wingOut    = fc.wingOut,
+			Gab_wingIn     = fc.wingIn,
+			Gab_haloOut    = fc.haloOut,
+			Gab_haloIn     = fc.haloIn,
+			Gab_emissive   = fc.emissive,
 		}
 
 		for _, e in ipairs(STATE.modelEntries) do
@@ -940,7 +1057,7 @@ return function(Core)
 	end
 
 	-------------------------------------------------------------------
-	-- EXPORTED MODULE FOR CORE
+	-- MÓDULO EXPORTADO PARA O CORE
 	-------------------------------------------------------------------
 	Core.start({
 		id = "gabriel",
@@ -951,7 +1068,7 @@ return function(Core)
 			SCALE = 1.12,
 			SOLE_DEPTH = GAB_SOLE_DEPTH,
 
-			-- Swift angelic aerial mobility
+			-- Mobilidade aérea angélica ágil
 			WALK_SPEED = 21,
 			SPRINT_SPEED = 40,
 			JUMP_POWER = 60,
@@ -991,9 +1108,9 @@ return function(Core)
 			STATE.custom.autoEcstasy = false
 			STATE.custom.wasSlamming = false
 			STATE.custom.debris = {}
-			STATE.custom.spiralLastFlash = 0
+			STATE.custom.cleanedUp = false
 
-			-- LMB Combo state (Rapier/Greatsword in Judge; Justice & Splendor in Enraged/Ecstasy)
+			-- Combo LMB (Florete/Montante em Judge | Justice & Splendor em Enraged/Ecstasy)
 			STATE.custom.combo = {
 				active = false,
 				step = 0,
@@ -1006,10 +1123,10 @@ return function(Core)
 				slamDown = false,
 			}
 
-			-- [E] Spear Combo state (Teleport hover -> Vertical/Lateral Dive -> Rebound -> Throw)
+			-- [E] Lança de Luz (Teleporte + Mergulho/Investida + Arremesso)
 			STATE.custom.spear = {
 				active = false,
-				phase = 0, -- 0 idle, 1 hover windup, 2 dive, 3 second blitz (Phase2), 4 throw windup, 5 flying
+				phase = 0, -- 0 parado, 1 pairando, 2 mergulho, 4 preparo arremesso, 5 voando
 				lastUsed = 0,
 				startTime = 0,
 				divePos = V(0, 0, 0),
@@ -1027,10 +1144,10 @@ return function(Core)
 				trailTick = 0,
 			}
 
-			-- [F] Twin Axes (Judge) OR Justice & Splendor Spinning Throw + Catch/Rethrow (Enraged/Ecstasy)
+			-- [F] Machados Gêmeos (Judge) ou Roda Justice & Splendor + Reteleporte (Enraged/Ecstasy)
 			STATE.custom.throwMove = {
 				active = false,
-				mode = "AXES", -- "AXES" or "SWORDS"
+				mode = "AXES",
 				lastUsed = 0,
 				startTime = 0,
 				launched = false,
@@ -1039,18 +1156,16 @@ return function(Core)
 				projStart = 0,
 				originPos = V(0, 0, 0),
 				targetChar = nil,
-				-- Dual axes state
 				axeLPos = V(0, 0, 0),
 				axeRPos = V(0, 0, 0),
 				axeLVel = V(0, 0, 0),
 				axeRVel = V(0, 0, 0),
-				-- Combined swords wheel state
 				wheelPos = V(0, 0, 0),
 				wheelVel = V(0, 0, 0),
 				trailTick = 0,
 			}
 
-			-- Greatsword Spin Projectile launched by Judge Combo Hit #4
+			-- Projétil do Montante giratório lançado no 4º golpe do combo Judge
 			STATE.custom.gsProj = {
 				active = false,
 				startTime = 0,
@@ -1062,7 +1177,7 @@ return function(Core)
 				trailTick = 0,
 			}
 
-			-- [R] Spiral Swords Ring (8 blades orbiting -> converge launch on 2nd press)
+			-- [R] Anel de Espadas Espirais (8 lâminas orbitando -> convergir no 2º toque)
 			STATE.custom.spiral = {
 				active = false,
 				converging = false,
@@ -1072,7 +1187,7 @@ return function(Core)
 				convergeStart = 0,
 				targetChar = nil,
 				centerPos = V(0, 0, 0),
-				swords = {}, -- [1..8] = { alive, hitAt, pos, cf, startPos }
+				swords = {},
 			}
 			for i = 1, 8 do
 				STATE.custom.spiral.swords[i] = { alive = false, pos = PARK_CF.Position, cf = PARK_CF }
@@ -1119,7 +1234,7 @@ return function(Core)
 					if hrp then
 						Core.spawnRing(hrp.Position, PALETTE.ENRAGED_ARMOR, 1.4, 15.5, 0.36)
 						Core.spawnFlash(hrp.Position, PALETTE.ENRAGED_WING_OUT, 1.5, 8.2, 0.28)
-						spawnHolyPillar(STATE, hrp.Position, PALETTE.ENRAGED_WING_IN, 2.2, 26, 0.42)
+						spawnHolyPillar(STATE, c, hrp.Position, PALETTE.ENRAGED_WING_IN, 2.2, 26, 0.42)
 					end
 				elseif nextForm == "ECSTASY" then
 					playVoice("ECSTASY", 1.02, 1.0)
@@ -1132,7 +1247,7 @@ return function(Core)
 						Core.spawnRing(hrp.Position, PALETTE.WING_CYAN, 1.6, 17.0, 0.38)
 						Core.spawnRing(hrp.Position + V(0, 0.4, 0), PALETTE.LIGHT_GOLD, 1.2, 13.0, 0.32)
 						Core.spawnFlash(hrp.Position, PALETTE.LIGHT_CORE, 1.8, 9.0, 0.30)
-						spawnHolyPillar(STATE, hrp.Position, PALETTE.WING_CYAN, 2.6, 30, 0.46)
+						spawnHolyPillar(STATE, c, hrp.Position, PALETTE.WING_CYAN, 2.6, 30, 0.46)
 					end
 					summonSpiralSwords()
 				else
@@ -1150,6 +1265,8 @@ return function(Core)
 			if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) end
 
 			local function cleanupAll()
+				if STATE.custom.cleanedUp then return end
+				STATE.custom.cleanedUp = true
 				if STATE.custom.lmbConn then pcall(function() STATE.custom.lmbConn:Disconnect() end) STATE.custom.lmbConn = nil end
 				if STATE.custom.keyConn then pcall(function() STATE.custom.keyConn:Disconnect() end) STATE.custom.keyConn = nil end
 				if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) STATE.custom.diedConn = nil end
@@ -1166,6 +1283,7 @@ return function(Core)
 				local f2 = Workspace:FindFirstChild("Gabriel_HolyDebris")
 				if f2 then pcall(function() f2:Destroy() end) end
 			end
+			STATE.custom.cleanupAll = cleanupAll
 
 			local function isAliveState()
 				local cur = Core.getState()
@@ -1176,7 +1294,7 @@ return function(Core)
 				return true
 			end
 
-			-- LMB Adaptive Combo (Rapier+Greatsword in Judge | Justice & Splendor in Enraged/Ecstasy)
+			-- Combo Adaptativo LMB (Florete+Montante em Judge | Justice & Splendor em Enraged/Ecstasy)
 			STATE.custom.lmbConn = UserInputService.InputBegan:Connect(function(input, gp)
 				if not isAliveState() or gp or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or STATE.isSettingUp then return end
 				if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
@@ -1220,7 +1338,7 @@ return function(Core)
 				Core.playSFX("PUNCH", cb.step == 4 and 0.86 or (1.10 + cb.step * 0.08), 0.90, "PARRY")
 			end)
 
-			-- [G] Cycle Divine States: JUDGE -> ENRAGED -> ECSTASY -> JUDGE
+			-- [G] Alternar Estados Divinos: JUDGE -> ENRAGED -> ECSTASY -> JUDGE
 			STATE.custom.keyConn = UserInputService.InputBegan:Connect(function(input, gp)
 				if not isAliveState() or gp or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or STATE.isSettingUp then return end
 				if input.KeyCode == Enum.KeyCode.G then
@@ -1259,6 +1377,9 @@ return function(Core)
 						Core.spawnRing(hrp.Position, PALETTE.LIGHT_GOLD, 1.6, 18.0, 0.45)
 						Core.spawnFlash(hrp.Position, PALETTE.LIGHT_CORE, 2.0, 9.5, 0.35)
 					end
+					if STATE.custom.cleanupAll then
+						task.delay(2.0, STATE.custom.cleanupAll)
+					end
 				end)
 			end
 		end,
@@ -1280,7 +1401,7 @@ return function(Core)
 			local chestCF = torsoInitCF * C(0, GAB_CHEST_OFFSET, 0)
 			local abdomenCF = torsoInitCF * C(0, GAB_ABDOMEN_OFFSET, 0)
 			local pelvisCF = torsoInitCF * C(0, GAB_PELVIS_OFFSET, 0)
-			local headInitCF = chestCF * C(0, 1.06, -0.02)
+			local headInitCF = chestCF * C(0, 1.08, -0.02)
 
 			local function addParts(kind, list, parentCF, key)
 				for _, sp in ipairs(list) do
@@ -1303,14 +1424,14 @@ return function(Core)
 			end
 
 			addParts("gabHead", getGabrielHeadSpecs(), headInitCF)
-			addParts("gabHalo", getGabrielHaloSpecs(), headInitCF * C(0, 0.42, 0.40))
+			addParts("gabHalo", getGabrielHaloSpecs(), headInitCF * C(0, 0.56, 0.56))
 			addParts("gabBody", getGabrielChestSpecs(), chestCF, "chest")
 			addParts("gabBody", getGabrielAbdomenSpecs(), abdomenCF, "abdomen")
 			addParts("gabBody", getGabrielPelvisSpecs(), pelvisCF, "pelvis")
 			addParts("gabScabbardHilts", getGabrielScabbardHiltSpecs(), pelvisCF, "pelvis")
 
-			local shoulderL = chestCF * C(-1.14, 0.28, 0)
-			local shoulderR = chestCF * C(1.14, 0.28, 0)
+			local shoulderL = chestCF * C(-1.12, 0.28, 0)
+			local shoulderR = chestCF * C(1.12, 0.28, 0)
 			local elbowL, elbowR = shoulderL * C(0, -GAB_UPPER_ARM_LEN, 0), shoulderR * C(0, -GAB_UPPER_ARM_LEN, 0)
 			local wristL, wristR = elbowL * C(0, -GAB_FOREARM_LEN, 0), elbowR * C(0, -GAB_FOREARM_LEN, 0)
 
@@ -1321,8 +1442,8 @@ return function(Core)
 			addParts("gabHand", getGabrielHandSpecs(-1), wristL, "lHand")
 			addParts("gabHand", getGabrielHandSpecs(1), wristR, "rHand")
 
-			local hipL = pelvisCF * C(-0.46, GAB_HIP_Y, 0)
-			local hipR = pelvisCF * C(0.46, GAB_HIP_Y, 0)
+			local hipL = pelvisCF * C(-0.44, GAB_HIP_Y, 0)
+			local hipR = pelvisCF * C(0.44, GAB_HIP_Y, 0)
 			local kneeL, kneeR = hipL * C(0, -GAB_THIGH_LEN, 0), hipR * C(0, -GAB_THIGH_LEN, 0)
 			local ankleL, ankleR = kneeL * C(0, -GAB_SHIN_LEN, 0), kneeR * C(0, -GAB_SHIN_LEN, 0)
 
@@ -1333,10 +1454,11 @@ return function(Core)
 			addParts("gabFoot", getGabrielFootSpecs(), ankleL, "lFoot")
 			addParts("gabFoot", getGabrielFootSpecs(), ankleR, "rFoot")
 
-			-- 6 Layered Translucent Light Wings
+			-- 6 Grupos Articulados de Asas de Luz (Dupla Cunha + Nervura)
 			addParts("gabWings", getGabrielWingSpecs(), chestCF)
 
-			-- Weapons & Projectiles (parked until equipped/summoned)
+			-- Armas & Projéteis (estacionados até equipar/invocar)
+			addParts("gabLightRapier", getLightRapierSpecs(), PARK_CF)
 			addParts("gabJustice", getSwordSpecs("justice", PALETTE.JUSTICE_BLADE, PALETTE.JUSTICE_EDGE, PALETTE.GOLD_BRIGHT), PARK_CF)
 			addParts("gabSplendor", getSwordSpecs("splendor", PALETTE.SPLENDOR_BLADE, PALETTE.SPLENDOR_EDGE, PALETTE.JUSTICE_BLADE), PARK_CF)
 			addParts("gabSpear", getSpearSpecs(), PARK_CF)
@@ -1349,7 +1471,7 @@ return function(Core)
 			return specs
 		end,
 
-		-- [E] SPEAR OF LIGHT (Teleport Dive / Lateral Blitz + Spear Throw)
+		-- [E] LANÇA DE LUZ (Teleporte Mergulho / Blitz Lateral + Arremesso)
 		onPrimary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
@@ -1381,7 +1503,6 @@ return function(Core)
 			if tHRP then
 				local toTarg = (tHRP.Position - originPos)
 				local flatDist = V(toTarg.X, 0, toTarg.Z).Magnitude
-				-- Check ceiling height so Gabriel gracefully switches to lateral lunge in tight interiors
 				local ceilCheck = raycastSurface(tHRP.Position, V(0, 17, 0), { c, tChar, getDebrisFolder() })
 				if ceilCheck or flatDist < 8 then
 					local flatDir = (flatDist > 0.2) and V(toTarg.X, 0, toTarg.Z).Unit or hrp.CFrame.LookVector
@@ -1410,7 +1531,7 @@ return function(Core)
 			Core.spawnRing(destPos, fc.wingOut, 0.9, 5.8, 0.22)
 		end,
 
-		-- [F] TWIN AXE THROW (Judge) / COMBINED SWORD WHEEL THROW + RETHROW (Enraged / Ecstasy)
+		-- [F] MACHADOS GÊMEOS (Judge) / RODA JUSTICE & SPLENDOR + RE-ARREMESSO (Enraged/Ecstasy)
 		onSecondary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
@@ -1450,7 +1571,7 @@ return function(Core)
 			Core.spawnFlash(hrp.Position + V(0, 1.0, 0), PALETTE.LIGHT_GOLD, 0.8, 3.8, 0.16)
 		end,
 
-		-- [R] SPIRAL SWORDS RING (Summon 8 Orbiting Blades / 2nd Press: Converge!)
+		-- [R] ANEL DE ESPADAS ESPIRAIS (Invoca 8 Lâminas / 2º Toque: Converge!)
 		onTertiary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
@@ -1463,7 +1584,6 @@ return function(Core)
 			if not hrp then return end
 
 			if sps.active and not sps.converging then
-				-- Command remaining swords to teleport around target and converge inward!
 				local tChar, tHRP = findNearestTarget(c, hrp.Position, 86, nil)
 				local cam = Workspace.CurrentCamera
 				local targetCenter = tHRP and tHRP.Position or getLookAimPos(cam, hrp, 28)
@@ -1497,6 +1617,13 @@ return function(Core)
 
 		stepCharacter = function(_, c, hrp, hum, _, ctx)
 			local STATE = Core.getState()
+			if not (STATE and STATE.alive) then
+				if STATE and STATE.custom and STATE.custom.cleanupAll then
+					STATE.custom.cleanupAll()
+				end
+				return
+			end
+
 			local CONFIG = Core.getConfig()
 			local now = ctx.now
 			local inFP = ctx.inFP
@@ -1507,7 +1634,7 @@ return function(Core)
 			local dtStep = clamp(now - (STATE.custom.lastStepNow or now), 1 / 240, 0.05)
 			STATE.custom.lastStepNow = now
 
-			-- Step Debris, Holy Pillars & Slash Arcs
+			-- Atualiza detritos, pilares sagrados e arcos de corte
 			local debrisList = STATE.custom.debris
 			for i = #debrisList, 1, -1 do
 				local d = debrisList[i]
@@ -1544,7 +1671,7 @@ return function(Core)
 				end
 			end
 
-			-- Automatic Boss Phase Escalation by Health Thresholds
+			-- Escalonamento Automático de Fase por HP
 			if hum and hum.MaxHealth > 0 and hum.Health > 0 then
 				local hpFrac = hum.Health / hum.MaxHealth
 				if hpFrac <= 0.60 and not STATE.custom.autoEnraged then
@@ -1579,36 +1706,36 @@ return function(Core)
 				camYawLocal = clamp(math.atan2(-camLocalLook.X, -camLocalLook.Z) * 180 / math.pi, -38, 38)
 			end
 
-			-- Regal Floating Angelic Stance & Articulated Pose
+			-- Postura Angélica Régia Flutuante
 			local hoverPulse = math.sin(t * (isEnraged and 4.4 or 2.8))
 			local torsoY = groundOffsetY
-				+ (hoverPulse * 0.08 + 0.08) * idleWeight
+				+ (hoverPulse * 0.11 + 0.14) * idleWeight
 				+ math.abs(sinW) * 0.14 * STATE.walkBlend * (1 + STATE.sprintBlend * 0.4)
 				- STATE.landRecover * 0.32
 
-			local pelvisPitch = -STATE.localFwd * (5 + STATE.sprintBlend * 6) - STATE.landRecover * 7
-			local pelvisYaw = 18 * idleWeight - cosW * (5 + STATE.sprintBlend * 7) * STATE.walkBlend
+			local pelvisPitch = (-STATE.localFwd * (5 + STATE.sprintBlend * 6) - STATE.landRecover * 7) + (isEnraged and -6 * idleWeight or 2 * idleWeight)
+			local pelvisYaw = (isEnraged and 22 or 14) * idleWeight - cosW * (5 + STATE.sprintBlend * 7) * STATE.walkBlend
 			local pelvisRoll = -STATE.localStrafe * 8 - STATE.turnRate * 1.6
 
-			local torsoPitch = -STATE.localFwd * (8 + STATE.sprintBlend * 10) - STATE.landRecover * 9 + STATE.airBlend * clamp(-STATE.vertVel * 0.30, -16, 16)
-			local torsoYaw = -8 * idleWeight + cosW * (10 + STATE.sprintBlend * 10) * STATE.walkBlend
+			local torsoPitch = (-STATE.localFwd * (8 + STATE.sprintBlend * 10) - STATE.landRecover * 9) + STATE.airBlend * clamp(-STATE.vertVel * 0.30, -16, 16) + (isEnraged and -10 * idleWeight or 0)
+			local torsoYaw = (isEnraged and -14 or -6) * idleWeight + cosW * (10 + STATE.sprintBlend * 10) * STATE.walkBlend
 			local torsoRoll = -STATE.localStrafe * 6 - STATE.turnRate * 1.4
 
 			local lShoulderOff = V(0, 0, 0)
 			local rShoulderOff = V(0, 0, 0)
 
-			local lUpperPitch, lUpperYaw, lUpperRoll = lerp(-8, hasSwordsDrawn and 22 or 12, idleWeight) + sinW * 30 * STATE.walkBlend, -12 * idleWeight, 14 + STATE.airBlend * 16
-			local lForePitch = lerp(26, hasSwordsDrawn and 44 or 32, idleWeight) + math.max(0, sinW) * 20 * STATE.walkBlend
-			local lHandPitch, lHandYaw, lHandRoll = -10 * idleWeight, 12 * idleWeight, -10 * idleWeight
+			local lUpperPitch, lUpperYaw, lUpperRoll = lerp(-8, hasSwordsDrawn and 26 or 10, idleWeight) + sinW * 30 * STATE.walkBlend, -14 * idleWeight, (hasSwordsDrawn and 26 or 16) + STATE.airBlend * 16
+			local lForePitch = lerp(24, hasSwordsDrawn and 42 or 28, idleWeight) + math.max(0, sinW) * 20 * STATE.walkBlend
+			local lHandPitch, lHandYaw, lHandRoll = -12 * idleWeight, 14 * idleWeight, -10 * idleWeight
 
-			local rUpperPitch, rUpperYaw, rUpperRoll = lerp(-10, hasSwordsDrawn and 26 or 14, idleWeight) - sinW * 30 * STATE.walkBlend, 12 * idleWeight, -14 - STATE.airBlend * 16
-			local rForePitch = lerp(26, hasSwordsDrawn and 48 or 34, idleWeight) + math.max(0, -sinW) * 20 * STATE.walkBlend
-			local rHandPitch, rHandYaw, rHandRoll = -10 * idleWeight, -12 * idleWeight, 10 * idleWeight
+			local rUpperPitch, rUpperYaw, rUpperRoll = lerp(-10, hasSwordsDrawn and 22 or 12, idleWeight) - sinW * 30 * STATE.walkBlend, 14 * idleWeight, (hasSwordsDrawn and -26 or -16) - STATE.airBlend * 16
+			local rForePitch = lerp(24, hasSwordsDrawn and 46 or 30, idleWeight) + math.max(0, -sinW) * 20 * STATE.walkBlend
+			local rHandPitch, rHandYaw, rHandRoll = -12 * idleWeight, -14 * idleWeight, 10 * idleWeight
 
-			local lThighP, rThighP = 10 * idleWeight, -12 * idleWeight
+			local lThighP, rThighP = 12 * idleWeight, -10 * idleWeight
 			local lThighY, rThighY = 8 * idleWeight, -8 * idleWeight
-			local lShinP, rShinP = -14 * idleWeight, -10 * idleWeight
-			local lFootP, rFootP = 4 * idleWeight, 16 * idleWeight
+			local lShinP, rShinP = -18 * idleWeight, -10 * idleWeight
+			local lFootP, rFootP = 8 * idleWeight, 18 * idleWeight
 
 			if STATE.walkBlend > 0.01 then
 				local stride = 38 + STATE.sprintBlend * 22
@@ -1620,6 +1747,7 @@ return function(Core)
 				rFootP = lerp(rFootP, -cosW * 18, STATE.walkBlend)
 			end
 
+			local showHandLightRapier = false
 			local showHandSpear = false
 			local showHandGreatsword = false
 			local showHandAxes = false
@@ -1630,7 +1758,6 @@ return function(Core)
 				local airTuckL, airTuckR = 20, 42
 				local shinTuckL, shinTuckR = -32, -64
 				if STATE.slam.active then
-					-- Heavenly Spear Meteor Dive!
 					showHandSpear = true
 					pelvisPitch = -24
 					torsoPitch = -30
@@ -1677,7 +1804,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- [C] HEAVENLY SPEAR METEOR SLAM LANDING
+			-- [C] IMPACTO METEORO DA LANÇA SAGRADA
 			-------------------------------------------------------------------
 			if STATE.slam.active and not STATE.custom.wasSlamming then
 				Core.playSFX("COIN_FLIP", 0.92, 0.95, "PARRY")
@@ -1689,7 +1816,7 @@ return function(Core)
 				Core.spawnRing(impactPos, PALETTE.LIGHT_GOLD, 1.8, 17.5, 0.36)
 				Core.spawnRing(impactPos + V(0, 0.3, 0), fc.wingOut, 1.2, 13.0, 0.30)
 				Core.spawnFlash(impactPos, PALETTE.LIGHT_CORE, 1.6, 8.6, 0.26)
-				spawnHolyPillar(STATE, impactPos, PALETTE.LIGHT_GOLD, 2.4, 28, 0.38)
+				spawnHolyPillar(STATE, c, impactPos, PALETTE.LIGHT_GOLD, 2.4, 28, 0.38)
 				spawnGroundCraterDebris(STATE, c, hrp.Position, 5.2, 10, PALETTE.LIGHT_GOLD)
 				Core.addStyleBonus("+DIVINE JUDGEMENT", 240, PALETTE.LIGHT_GOLD)
 				STATE.camShake = math.max(STATE.camShake, 0.92)
@@ -1701,8 +1828,8 @@ return function(Core)
 			STATE.custom.wasSlamming = STATE.slam.active
 
 			-------------------------------------------------------------------
-			-- MOVE 1: [LMB] ADAPTIVE COMBO
-			-- (Judge: Rapier Flurry -> Greatsword Slam & Throw | Enraged/Ecstasy: Justice & Splendor)
+			-- GOLPE 1: [LMB] COMBO ADAPTATIVO
+			-- (Judge: Florete de Luz 1-3 -> Montante 4 | Enraged/Ecstasy: Justice & Splendor)
 			-------------------------------------------------------------------
 			local cb = STATE.custom.combo
 			local gsProj = STATE.custom.gsProj
@@ -1712,53 +1839,45 @@ return function(Core)
 				local cEl = (now - cb.startTime) * speedScale
 				local dur = (cb.step == 4) and 0.44 or 0.28
 				if cEl < dur then
-					wingFlareBonus = 18
+					wingFlareBonus = 20
 					if not hasSwordsDrawn then
-						-- JUDGE OF HELL: Light Rapier (1-3) -> Light Greatsword (4)
+						-- JUDGE OF HELL: Florete de Luz na mão direita/esquerda mantendo Justice & Splendor embainhadas!
 						if cb.step <= 3 then
-							showHandJustice = false
-							showHandSplendor = false
-							showHandGreatsword = false
+							showHandLightRapier = true
 							if cb.uppercut then
 								local k = easeOutBack(clamp(cEl / 0.16, 0, 1))
 								torsoPitch = lerp(torsoPitch, 18 * (1 - k) - 20 * k, 1)
 								torsoYaw = lerp(torsoYaw, -42, k)
-								lUpperPitch = lerp(lUpperPitch, 146, k)
-								lForePitch = lerp(lForePitch, 18, k)
-								lHandPitch = lerp(lHandPitch, -48, k)
+								rUpperPitch = lerp(rUpperPitch, 148, k)
+								rForePitch = lerp(rForePitch, 16, k)
+								rHandPitch = lerp(rHandPitch, -48, k)
 							elseif cb.step == 1 then
 								local k = easeOutBack(clamp(cEl / 0.13, 0, 1))
-								torsoYaw = lerp(torsoYaw, 44, k)
-								pelvisYaw = lerp(pelvisYaw, 26, k)
-								lUpperPitch = lerp(lUpperPitch, 86 + camPitch * 0.6, k)
-								lUpperYaw = lerp(lUpperYaw, 48, k)
-								lForePitch = lerp(lForePitch, 14, k)
-								lHandPitch = lerp(lHandPitch, -64, k)
+								torsoYaw = lerp(torsoYaw, -44, k)
+								pelvisYaw = lerp(pelvisYaw, -24, k)
+								rUpperPitch = lerp(rUpperPitch, 86 + camPitch * 0.6, k)
+								rUpperYaw = lerp(rUpperYaw, -48, k)
+								rForePitch = lerp(rForePitch, 14, k)
+								rHandPitch = lerp(rHandPitch, -64, k)
 							elseif cb.step == 2 then
 								local k = easeOutBack(clamp(cEl / 0.13, 0, 1))
-								torsoYaw = lerp(torsoYaw, -48, k)
-								pelvisYaw = lerp(pelvisYaw, -28, k)
-								lUpperPitch = lerp(lUpperPitch, 88 + camPitch * 0.6, k)
-								lUpperYaw = lerp(lUpperYaw, -54, k)
-								lForePitch = lerp(lForePitch, 12, k)
-								lHandPitch = lerp(lHandPitch, -64, k)
+								torsoYaw = lerp(torsoYaw, 48, k)
+								pelvisYaw = lerp(pelvisYaw, 28, k)
+								rUpperPitch = lerp(rUpperPitch, 88 + camPitch * 0.6, k)
+								rUpperYaw = lerp(rUpperYaw, 54, k)
+								rForePitch = lerp(rForePitch, 12, k)
+								rHandPitch = lerp(rHandPitch, -64, k)
 							else
-								-- Rapier Forward Thrust
 								local k = easeOutBack(clamp(cEl / 0.14, 0, 1))
 								torsoPitch = lerp(torsoPitch, -20, k)
-								torsoYaw = lerp(torsoYaw, -36, k)
-								lShoulderOff = V(0, 0.06 * k, -0.34 * k)
-								lUpperPitch = lerp(lUpperPitch, 96 + camPitch * 0.6, k)
-								lForePitch = lerp(lForePitch, 4, k)
-								lHandPitch = lerp(lHandPitch, -84, k)
-							end
-							-- Use Greatsword scaled/held in Left hand? No, Spear/Sword! Let's render Spear as Rapier in left or Justice as light blade!
-							-- Even cleaner: show Justice as golden light construct rapier? Wait: Justice is blue; let's render Greatsword on Step 4 & Spear thrust on Step 3, or Justice/Splendor! Actually, using Greatsword on Step 4 and Spear on Step 1-3 OR Justice/Splendor is super clean; wait — let's use Greatsword on Step 4 and Spear held short as golden Rapier on Steps 1-3 (wait no, Spear is 6.4 studs!). Let's check: Justice is 3.35 studs! Even better: on Step 1-3 in Judge mode, Gabriel holds a pure golden constructed Spear/Sword OR Splendor blade! Let's show `showHandGreatsword = true` on Step 4, and `showHandSplendor = true` (Golden Light Rapier!) on Steps 1-3! Look how sleek and cohesive that is!
-							if cb.step <= 3 then
-								showHandSplendor = true
+								torsoYaw = lerp(torsoYaw, 36, k)
+								rShoulderOff = V(0, 0.06 * k, -0.34 * k)
+								rUpperPitch = lerp(rUpperPitch, 96 + camPitch * 0.6, k)
+								rForePitch = lerp(rForePitch, 4, k)
+								rHandPitch = lerp(rHandPitch, -84, k)
 							end
 						else
-							-- Step 4 in Judge: Greatsword Cleave + Launch Spinning Greatsword!
+							-- Passo 4 em Judge: Corte de Montante + Lançamento Giratório
 							if not gsProj.active then showHandGreatsword = true end
 							if cEl < 0.16 then
 								local w = easeOutQuad(cEl / 0.16)
@@ -1776,7 +1895,7 @@ return function(Core)
 							end
 						end
 					else
-						-- ENRAGED / ECSTASY: Full Justice & Splendor Twin-Sword Choreography!
+						-- ENRAGED / ECSTASY: Coreografia Dupla Completa de Justice & Splendor
 						showHandJustice = true
 						showHandSplendor = true
 						if cb.uppercut then
@@ -1801,7 +1920,6 @@ return function(Core)
 							rForePitch = lerp(rForePitch, 16, k)
 							rHandPitch = -68 * k
 						elseif cb.step == 3 then
-							-- Twin Scissor Cross Slash
 							local k = easeOutBack(clamp(cEl / 0.14, 0, 1))
 							torsoPitch = lerp(torsoPitch, -18, k)
 							lUpperPitch, rUpperPitch = lerp(lUpperPitch, 92, k), lerp(rUpperPitch, 92, k)
@@ -1809,7 +1927,6 @@ return function(Core)
 							lForePitch, rForePitch = lerp(lForePitch, 14, k), lerp(rForePitch, 14, k)
 							lHandRoll, rHandRoll = -65 * k, 65 * k
 						else
-							-- Finisher: X-Cleaver Overhead Slam
 							if cEl < 0.15 then
 								local w = easeOutQuad(cEl / 0.15)
 								torsoY += 0.34 * w
@@ -1827,7 +1944,6 @@ return function(Core)
 						end
 					end
 
-					-- Lunge / Teleport Step on Combo Hit
 					if not cb.lungeDone and cEl >= 0.03 then
 						cb.lungeDone = true
 						local _, tHRP = findNearestTarget(c, hrp.Position, COMBO_RANGE + 8, nil)
@@ -1843,7 +1959,6 @@ return function(Core)
 						end
 					end
 
-					-- Slash Arc Visual
 					local hitTime = (cb.step == 4) and 0.19 or 0.08
 					if not cb.arcDone and cEl >= (hitTime - 0.02) then
 						cb.arcDone = true
@@ -1857,14 +1972,12 @@ return function(Core)
 						end
 					end
 
-					-- Hit Registration
 					if not cb.hitDone and cEl >= hitTime then
 						cb.hitDone = true
 						local impactSpot = (hrp.CFrame * C(0, 0.2, -3.4)).Position
 						local hits = findTargetsInRadius(c, impactSpot, cb.step == 4 and 9.5 or 7.2)
 
 						if not hasSwordsDrawn and cb.step == 4 and not cb.uppercut then
-							-- Launch Spinning Greatsword Projectile on Judge Step 4!
 							showHandGreatsword = false
 							gsProj.active = true
 							gsProj.startTime = now
@@ -1887,7 +2000,7 @@ return function(Core)
 							Core.spawnRing(impactSpot, hasSwordsDrawn and fc.wingOut or PALETTE.LIGHT_GOLD, 1.2, 10.5, 0.28)
 							Core.spawnFlash(impactSpot, PALETTE.LIGHT_CORE, 1.4, 6.8, 0.22)
 							if cb.slamDown or hasSwordsDrawn then
-								spawnHolyPillar(STATE, impactSpot, hasSwordsDrawn and fc.wingOut or PALETTE.LIGHT_GOLD, 1.8, 22, 0.34)
+								spawnHolyPillar(STATE, c, impactSpot, hasSwordsDrawn and fc.wingOut or PALETTE.LIGHT_GOLD, 1.8, 22, 0.34)
 								spawnGroundCraterDebris(STATE, c, impactSpot, 4.0, 8, PALETTE.LIGHT_GOLD)
 							end
 						end
@@ -1910,14 +2023,14 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- GREATSWORD SPINNING PROJECTILE + PHASE 2 CATCH & RETHROW
+			-- PROJÉTIL DO MONTANTE GIRATÓRIO + RE-ARREMESSO EM FASE 2
 			-------------------------------------------------------------------
 			local gsCF = nil
 			if gsProj.active then
 				local gEl = now - gsProj.startTime
 				gsProj.pos = gsProj.pos + gsProj.vel * dtStep
 				local spinYaw = (gEl * 1080) % 360
-				gsCF = C(gsProj.pos) * angles(0, spinYaw, 0)
+				gsCF = C(gsProj.pos) * angles(0, spinYaw, 10)
 
 				gsProj.trailTick += dtStep
 				if gsProj.trailTick >= 0.14 then
@@ -1939,12 +2052,11 @@ return function(Core)
 				end
 
 				if not hitDetected and not gsProj.rethrowDone and gEl >= 0.58 and formName ~= "JUDGE" then
-					-- Phase 2 Rethrow: teleport to mid-air greatsword & hurl again!
 					gsProj.rethrowDone = true
 					local prevPos = hrp.Position
 					hrp.CFrame = C(gsProj.pos)
 					hrp.AssemblyLinearVelocity = Vector3.zero
-					local newChar, newHRP = findNearestTarget(c, gsProj.pos, THROW_RANGE, nil)
+					local _, newHRP = findNearestTarget(c, gsProj.pos, THROW_RANGE, nil)
 					local nextDir = newHRP and (newHRP.Position - gsProj.pos).Unit or (cam and cam.CFrame.LookVector or hrp.CFrame.LookVector)
 					gsProj.vel = nextDir * 94
 					Core.fireDualBeams(prevPos, (prevPos + gsProj.pos) * 0.5, gsProj.pos, fc.wingOut, PALETTE.LIGHT_GOLD, 0.22, 0.14, false, 0.20)
@@ -1956,7 +2068,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- MOVE 2: [E] SPEAR OF LIGHT (Teleport Dive / Blitz + Spear Throw)
+			-- GOLPE 2: [E] LANÇA DE LUZ (Teleporte Mergulho / Blitz + Arremesso)
 			-------------------------------------------------------------------
 			local sp = STATE.custom.spear
 			local spearCF = nil
@@ -1966,7 +2078,6 @@ return function(Core)
 				local doTwoDives = (formName ~= "JUDGE")
 
 				if sp.phase == 1 then
-					-- Hover & Telegraph Above / Flank Target
 					showHandSpear = true
 					local tHRP = sp.targetChar and Core.getTargetRoot(sp.targetChar)
 					if tHRP then
@@ -1986,7 +2097,6 @@ return function(Core)
 						Core.playSFX("DASH", 1.28, 1.0, "PARRY")
 					end
 				elseif sp.phase == 2 then
-					-- High-Speed Spear Dive / Lateral Lunge
 					showHandSpear = true
 					hrp.AssemblyLinearVelocity = sp.diveDir * 102
 					torsoPitch = -36
@@ -2006,7 +2116,7 @@ return function(Core)
 							Core.playSFX("PARRY", 0.88, 1.0)
 							Core.spawnRing(blastPos, PALETTE.LIGHT_GOLD, 1.4, 10.5, 0.28)
 							Core.spawnFlash(blastPos, PALETTE.LIGHT_CORE, 1.3, 6.4, 0.22)
-							spawnHolyPillar(STATE, blastPos, PALETTE.LIGHT_GOLD, 1.9, 24, 0.34)
+							spawnHolyPillar(STATE, c, blastPos, PALETTE.LIGHT_GOLD, 1.9, 24, 0.34)
 							if hitFloor then
 								spawnGroundCraterDebris(STATE, c, blastPos, 4.2, 8, PALETTE.LIGHT_GOLD)
 							end
@@ -2017,7 +2127,6 @@ return function(Core)
 							end
 
 							if doTwoDives and sp.divesDone < 2 then
-								-- Phase 2: Instant Teleport to Lateral Flank for Second Spear Blitz!
 								local oldPos = hrp.Position
 								local nChar, nHRP = findNearestTarget(c, oldPos, SPEAR_RANGE, nil)
 								sp.targetChar = nChar
@@ -2036,7 +2145,6 @@ return function(Core)
 									sp.startTime = now
 								end
 							else
-								-- Backstep & Prepare Spear Throw
 								sp.phase = 4
 								sp.startTime = now
 								hrp.AssemblyLinearVelocity = (-hrp.CFrame.LookVector * 28) + V(0, 26, 0)
@@ -2044,7 +2152,6 @@ return function(Core)
 						end
 					end
 				elseif sp.phase == 4 then
-					-- Windup & Hurl Golden Spear
 					if not sp.thrown then
 						showHandSpear = true
 						local w = clamp(sEl / 0.18, 0, 1)
@@ -2123,7 +2230,7 @@ return function(Core)
 						Core.playSFX("PARRY", 0.92, 1.0)
 						Core.spawnRing(hitPos, PALETTE.LIGHT_GOLD, 1.2, 11.5, 0.30)
 						Core.spawnFlash(hitPos, PALETTE.LIGHT_CORE, 1.6, 7.6, 0.24)
-						spawnHolyPillar(STATE, hitPos, PALETTE.LIGHT_GOLD, 2.0, 26, 0.36)
+						spawnHolyPillar(STATE, c, hitPos, PALETTE.LIGHT_GOLD, 2.0, 26, 0.36)
 						if hitChar then
 							Core.triggerHitstop(0.09, PALETTE.LIGHT_GOLD)
 							Core.fireDualBeams(sp.projOrigin, (sp.projOrigin + hitPos) * 0.5 + V(0, 2, 0), hitPos, PALETTE.LIGHT_GOLD, PALETTE.LIGHT_CORE, 0.22, 0.36, false, 0.24)
@@ -2138,7 +2245,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- MOVE 3: [F] TWIN AXES (Judge) OR COMBINED SWORD WHEEL (Enraged / Ecstasy)
+			-- GOLPE 3: [F] MACHADOS GÊMEOS (Judge) OU RODA JUSTICE & SPLENDOR (Enraged/Ecstasy)
 			-------------------------------------------------------------------
 			local tm = STATE.custom.throwMove
 			local axeLCF, axeRCF, wheelCF = nil, nil, nil
@@ -2154,7 +2261,6 @@ return function(Core)
 						lUpperYaw, rUpperYaw = lerp(lUpperYaw, -46, w), lerp(rUpperYaw, 46, w)
 						lForePitch, rForePitch = lerp(lForePitch, 32, w), lerp(rForePitch, 32, w)
 					else
-						-- Combine Justice & Splendor Overhead!
 						if not isEcstasy then
 							showHandJustice = false
 							showHandSplendor = false
@@ -2246,9 +2352,7 @@ return function(Core)
 							end
 						end
 					else
-						-- Combined Justice & Splendor Buzzsaw Wheel (plus Enraged/Ecstasy Rethrow!)
 						if not isEcstasy then
-							-- In Enraged (not Ecstasy), real blades are flying so hide hand blades!
 							showHandJustice = false
 							showHandSplendor = false
 						end
@@ -2276,7 +2380,6 @@ return function(Core)
 						end
 
 						if not hitDetected and not tm.rethrowDone and pEl >= 0.62 then
-							-- Teleport directly to spinning blades & rethrow!
 							tm.rethrowDone = true
 							local oldPos = hrp.Position
 							hrp.CFrame = C(tm.wheelPos)
@@ -2309,7 +2412,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- MOVE 4: [R] SPIRAL SWORDS (8 Orbiting Shields -> Lock & Converge)
+			-- GOLPE 4: [R] ESPADAS ESPIRAIS (8 Escudos Orbitantes -> Convergência)
 			-------------------------------------------------------------------
 			local sps = STATE.custom.spiral
 			local spiralMap = {}
@@ -2333,7 +2436,6 @@ return function(Core)
 								sw.cf = C(pos, pos + tangent)
 								spiralMap["spiral" .. i] = sw.cf
 
-								-- Contact shield kill!
 								for _, hit in ipairs(findTargetsInRadius(c, pos, 3.6)) do
 									sw.alive = false
 									Core.playSFX("PARRY", 1.18, 0.92)
@@ -2349,13 +2451,11 @@ return function(Core)
 						if not anyAlive then sps.active = false end
 					end
 				else
-					-- Converging Halo Telegraph -> Inward Flight
 					local cEl = now - sps.convergeStart
 					local tHRP = sps.targetChar and Core.getTargetRoot(sps.targetChar)
 					local targetCenter = tHRP and tHRP.Position or sps.centerPos
 
 					if cEl < 0.28 then
-						-- Pause around target with yellow telegraph flash
 						for i = 1, 8 do
 							local sw = sps.swords[i]
 							if sw.alive then
@@ -2409,7 +2509,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- BUILD FINAL HIERARCHICAL CFRAMES & APPLY TO BUCKETS
+			-- MONTAGEM FINAL DA HIERARQUIA DE CFRAMES & APLICAÇÃO NOS BUCKETS
 			-------------------------------------------------------------------
 			local rootCenterCF = hrp.CFrame * C(0, torsoY, 0)
 			local pelvisBaseCF = rootCenterCF * C(0, GAB_PELVIS_OFFSET, 0) * angles(pelvisPitch, pelvisYaw, pelvisRoll)
@@ -2417,15 +2517,15 @@ return function(Core)
 			local chestCF = abdomenCF * C(0, GAB_CHEST_OFFSET - GAB_ABDOMEN_OFFSET, 0) * angles(torsoPitch * 0.55, torsoYaw * 0.55, torsoRoll * 0.55)
 			local torsoCF = abdomenCF
 
-			local headPitch = camPitch * 0.85 - (pelvisPitch + torsoPitch) * 0.42 + hoverPulse * 2.0 * idleWeight
+			local headPitch = camPitch * 0.85 - (pelvisPitch + torsoPitch) * 0.42 + hoverPulse * 2.2 * idleWeight
 			local headYaw = camYawLocal * 0.78 - (pelvisYaw + torsoYaw) * 0.32
-			local headCF = chestCF * C(0, 1.06, -0.02) * angles(headPitch, headYaw, -(pelvisRoll + torsoRoll) * 0.35)
+			local headCF = chestCF * C(0, 1.08, -0.02) * angles(headPitch, headYaw, -(pelvisRoll + torsoRoll) * 0.35)
 
-			-- Floating Arrowhead Halo behind the Head (gently breathes & tilts)
-			local haloCF = headCF * C(0, 0.44 + math.sin(t * 2.6) * 0.05, 0.44) * angles(10 + math.sin(t * 2.1) * 3, 0, math.cos(t * 1.9) * 2.5)
+			-- Auréola Pontiaguda Flutuando Atrás da Cabeça e Ombros
+			local haloCF = headCF * C(0, 0.56 + math.sin(t * 2.4) * 0.05, 0.56) * angles(-10 + math.sin(t * 2.0) * 2.5, 0, math.cos(t * 1.8) * 2.0)
 
-			local shoulderL = chestCF * C(-1.14, 0.28, 0) * C(lShoulderOff)
-			local shoulderR = chestCF * C(1.14, 0.28, 0) * C(rShoulderOff)
+			local shoulderL = chestCF * C(-1.12, 0.28, 0) * C(lShoulderOff)
+			local shoulderR = chestCF * C(1.12, 0.28, 0) * C(rShoulderOff)
 			if STATE.fpArms and cam then
 				shoulderL = cam.CFrame * C(-1.08, -0.82, -0.88) * angles(-camPitch * 0.2, 0, 0) * C(lShoulderOff)
 				shoulderR = cam.CFrame * C(1.06, -0.82, -0.90) * angles(-camPitch * 0.2, 0, 0) * C(rShoulderOff)
@@ -2439,8 +2539,8 @@ return function(Core)
 			local rForeCF = rUpperCF * C(0, -GAB_UPPER_ARM_LEN, 0) * angles(rForePitch, 0, 0)
 			local rHandCF = rForeCF * C(0, -GAB_FOREARM_LEN, 0) * angles(rHandPitch, rHandYaw, rHandRoll)
 
-			local hipL = pelvisBaseCF * C(-0.46, GAB_HIP_Y, 0)
-			local hipR = pelvisBaseCF * C(0.46, GAB_HIP_Y, 0)
+			local hipL = pelvisBaseCF * C(-0.44, GAB_HIP_Y, 0)
+			local hipR = pelvisBaseCF * C(0.44, GAB_HIP_Y, 0)
 			local lThighCF = hipL * angles(lThighP, lThighY, -4)
 			local rThighCF = hipR * angles(rThighP, rThighY, 4)
 			local lShinCF = lThighCF * C(0, -GAB_THIGH_LEN, 0) * angles(lShinP, 0, 0)
@@ -2448,20 +2548,20 @@ return function(Core)
 			local lFootCF = lShinCF * C(0, -GAB_SHIN_LEN, 0) * angles(lFootP, 0, 0)
 			local rFootCF = rShinCF * C(0, -GAB_SHIN_LEN, 0) * angles(rFootP, 0, 0)
 
-			-- Articulated 6 Light Wing Blades (3 Left, 3 Right)
-			local wingFlap = math.sin(t * (isEnraged and 5.2 or 3.0)) * (4.5 + STATE.airBlend * 4.0)
-			local dashTuck = STATE.dash.active and 22 or 0
+			-- 6 Grupos de Asas de Luz Majestosas (~10.5 studs abertas)
+			local wingFlap = math.sin(t * (isEnraged and 5.4 or 2.8)) * (4.8 + STATE.airBlend * 4.4)
+			local dashTuck = STATE.dash.active and 24 or 0
 			local sprintSweep = STATE.sprintBlend * 14
-			local flare = wingFlareBonus + (STATE.isGliding and 16 or 0)
+			local flare = wingFlareBonus + (STATE.isGliding and 18 or 0)
 
-			local wingBaseCF = chestCF * C(0, 0.24, 0.48)
+			local wingBaseCF = chestCF * C(0, 0.26, 0.50)
 			local wingMap = {
-				wingL1 = wingBaseCF * C(-0.26, 0.24, 0)   * angles(-26 - wingFlap * 0.4, -44 - flare * 0.4 + sprintSweep + dashTuck, 16 - wingFlap * 0.6),
-				wingL2 = wingBaseCF * C(-0.24, 0.04, 0.04) * angles(-6 - wingFlap * 0.3,  -50 - flare * 0.4 + sprintSweep + dashTuck, 10 - wingFlap * 0.5),
-				wingL3 = wingBaseCF * C(-0.20, -0.18, 0.08) * angles(14 - wingFlap * 0.2, -56 - flare * 0.3 + sprintSweep + dashTuck, 4 - wingFlap * 0.3),
-				wingR1 = wingBaseCF * C(0.26, 0.24, 0)    * angles(-26 - wingFlap * 0.4, 44 + flare * 0.4 - sprintSweep - dashTuck, -16 + wingFlap * 0.6),
-				wingR2 = wingBaseCF * C(0.24, 0.04, 0.04) * angles(-6 - wingFlap * 0.3,  50 + flare * 0.4 - sprintSweep - dashTuck, -10 + wingFlap * 0.5),
-				wingR3 = wingBaseCF * C(0.20, -0.18, 0.08) * angles(14 - wingFlap * 0.2, 56 + flare * 0.3 - sprintSweep - dashTuck, -4 + wingFlap * 0.3),
+				wingL1 = wingBaseCF * C(-0.24, 0.26, 0)    * angles(-30 - wingFlap * 0.4, -56 - flare * 0.35 + sprintSweep + dashTuck, 18 - wingFlap * 0.5),
+				wingL2 = wingBaseCF * C(-0.22, 0.04, 0.04) * angles(-6 - wingFlap * 0.3,  -62 - flare * 0.35 + sprintSweep + dashTuck, 10 - wingFlap * 0.4),
+				wingL3 = wingBaseCF * C(-0.18, -0.20, 0.08)* angles(16 - wingFlap * 0.2,  -66 - flare * 0.30 + sprintSweep + dashTuck, 2 - wingFlap * 0.3),
+				wingR1 = wingBaseCF * C(0.24, 0.26, 0)     * angles(-30 - wingFlap * 0.4, 56 + flare * 0.35 - sprintSweep - dashTuck, -18 + wingFlap * 0.5),
+				wingR2 = wingBaseCF * C(0.22, 0.04, 0.04)  * angles(-6 - wingFlap * 0.3,  62 + flare * 0.35 - sprintSweep - dashTuck, -10 + wingFlap * 0.4),
+				wingR3 = wingBaseCF * C(0.18, -0.20, 0.08) * angles(16 - wingFlap * 0.2,  66 + flare * 0.30 - sprintSweep - dashTuck, -2 + wingFlap * 0.3),
 			}
 
 			local function applyBucket(bucketName, parentMap, hideInFP)
@@ -2491,7 +2591,8 @@ return function(Core)
 			applyBucket("gabFoot", { lFoot = lFootCF, rFoot = rFootCF }, true)
 			applyBucket("gabWings", wingMap, true)
 
-			-- Held & Thrown Weapons Placement
+			-- Empunhadura & Armas Arremessadas
+			local gripRapierCF = rHandCF * C(0, -0.24, -0.06) * angles(-10, 0, 0)
 			local gripJusticeCF = lHandCF * C(0, -0.24, -0.06) * angles(-10, 0, 0)
 			local gripSplendorCF = rHandCF * C(0, -0.24, -0.06) * angles(-10, 0, 0)
 			local gripSpearCF = rHandCF * C(0, -0.24, -0.10) * angles(-84, 0, 0)
@@ -2500,6 +2601,7 @@ return function(Core)
 			local gripAxeRCF = rHandCF * C(0, -0.24, -0.08) * angles(-10, 0, 0)
 
 			local hideWeaponInFP = not STATE.fpArms
+			applyBucket("gabLightRapier", { rapier = showHandLightRapier and gripRapierCF or PARK_CF }, hideWeaponInFP)
 			applyBucket("gabJustice", { justice = showHandJustice and gripJusticeCF or PARK_CF }, hideWeaponInFP)
 			applyBucket("gabSplendor", { splendor = showHandSplendor and gripSplendorCF or PARK_CF }, hideWeaponInFP)
 			applyBucket("gabSpear", { spear = spearCF or (showHandSpear and gripSpearCF or PARK_CF) }, (spearCF == nil) and hideWeaponInFP or false)
@@ -2512,7 +2614,7 @@ return function(Core)
 			applyBucket("gabSpiralSwords", spiralMap, false)
 
 			-------------------------------------------------------------------
-			-- HUD STATUS & CORE CFRAME EXPORT
+			-- STATUS DO HUD & EXPORTAÇÃO DE CFRAMES PARA O CORE
 			-------------------------------------------------------------------
 			local cdMult = isEcstasy and 0.66 or (isEnraged and 0.74 or 1.0)
 			local spearCharge = clamp((now - sp.lastUsed) / (SPEAR_COOLDOWN * cdMult), 0, 1)
