@@ -1,4 +1,4 @@
--- ULTRAKILL MINOS PRIME MODULE (KING OF LUST // PRIME SOUL — SCULPTED EDITION)
+-- ULTRAKILL MINOS PRIME MODULE (KING OF LUST // PRIME SOUL — 3D LOW-POLY EDITION)
 -- Carregado dinamicamente pelo loader.lua recebendo Core
 
 return function(Core)
@@ -13,23 +13,23 @@ return function(Core)
 	local angles = Core.angles
 
 	local PALETTE = {
-		FLESH_GLASS    = Color3.fromRGB(168, 226, 255), -- Translucent Prime Soul outer shell
-		FLESH_INNER    = Color3.fromRGB(210, 244, 255), -- Sculpted inner muscle definition
-		FLESH_DEEP     = Color3.fromRGB(132, 198, 238), -- Deeper muscle shadow contours
-		VEIN_CYAN      = Color3.fromRGB(80, 226, 255),  -- Major glowing arterial trunks & spine
-		VEIN_THIN      = Color3.fromRGB(52, 182, 235),  -- Secondary branching vessels
-		PRIME_CYAN     = Color3.fromRGB(125, 242, 255), -- Shockwave / Phase 2 flame aura cyan
-		AURA_WHITE     = Color3.fromRGB(228, 250, 255), -- Hot core of Prime Soul flames
-		HEART_RED      = Color3.fromRGB(220, 20, 36),   -- Exposed anatomical Prime Heart
-		HEART_DARK     = Color3.fromRGB(135, 14, 26),   -- Dark chamber / aorta shadow
-		HEART_CORE     = Color3.fromRGB(255, 108, 122), -- Heart glowing pulse core
-		FACE_VOID      = Color3.fromRGB(4, 4, 7),       -- Deep hollow pitch-black face abyss
-		CROWN_ICE      = Color3.fromRGB(190, 236, 255), -- Jagged architectural crown prisms
-		SNAKE_SHELL    = Color3.fromRGB(232, 246, 255), -- Pale coiled forearm serpents
-		SNAKE_BELLY    = Color3.fromRGB(95, 232, 255),  -- Serpent glowing scales & belly ridge
-		SERPENT_GOLD   = Color3.fromRGB(255, 204, 48),  -- Homing golden Serpent projectile
-		JUDGEMENT_GOLD = Color3.fromRGB(255, 236, 125), -- Parry-flash & Judgement explosion
-		STONE_FALLBACK = Color3.fromRGB(92, 98, 108),   -- Fallback crater rock color
+		FLESH_GLASS    = Color3.fromRGB(168, 226, 255),
+		FLESH_INNER    = Color3.fromRGB(210, 244, 255),
+		FLESH_DEEP     = Color3.fromRGB(132, 198, 238),
+		VEIN_CYAN      = Color3.fromRGB(80, 226, 255),
+		VEIN_THIN      = Color3.fromRGB(52, 182, 235),
+		PRIME_CYAN     = Color3.fromRGB(125, 242, 255),
+		AURA_WHITE     = Color3.fromRGB(228, 250, 255),
+		HEART_RED      = Color3.fromRGB(220, 20, 36),
+		HEART_DARK     = Color3.fromRGB(135, 14, 26),
+		HEART_CORE     = Color3.fromRGB(255, 108, 122),
+		FACE_VOID      = Color3.fromRGB(4, 4, 7),
+		CROWN_ICE      = Color3.fromRGB(190, 236, 255),
+		SNAKE_SHELL    = Color3.fromRGB(232, 246, 255),
+		SNAKE_BELLY    = Color3.fromRGB(95, 232, 255),
+		SERPENT_GOLD   = Color3.fromRGB(255, 204, 48),
+		JUDGEMENT_GOLD = Color3.fromRGB(255, 236, 125),
+		STONE_FALLBACK = Color3.fromRGB(92, 98, 108),
 	}
 
 	-- Exact Proportions Aligned to V1/Core Rig Grounding (MINOS_SOLE_DEPTH = 3.66)
@@ -285,7 +285,6 @@ return function(Core)
 		local now = os.clock()
 		local list = STATE.custom.debris
 
-		-- Ring of tilted crater stones jutting out from the ground
 		if includeRing then
 			local ringCount = 10
 			for i = 1, ringCount do
@@ -312,7 +311,6 @@ return function(Core)
 			end
 		end
 
-		-- Airborne ballistic rock shards & Prime energy chunks
 		for i = 1, burstCount do
 			local ang = math.random() * math.pi * 2
 			local horizSpeed = 14 + math.random() * 24
@@ -343,160 +341,405 @@ return function(Core)
 	end
 
 	-------------------------------------------------------------------
+	-- 3D LOW-POLY GEOMETRY TOOLKIT (triângulos reais via WedgeParts)
+	-------------------------------------------------------------------
+	local LOWPOLY_THICKNESS = 0.055
+	-- Se as cascas trianguladas saírem com as diagonais espelhadas, troque para true.
+	local WEDGE_MIRROR = false
+
+	local function addWedgeTri(specs, apex, legA, legB, thickness, color, mat, trans, key)
+		local d1 = legA - apex
+		local d2 = legB - apex
+		local L1, L2 = d1.Magnitude, d2.Magnitude
+		if L1 < 1e-3 or L2 < 1e-3 then return end
+		d1 = d1.Unit
+		d2 = d2.Unit
+
+		local axisY = d2
+		local axisZ = WEDGE_MIRROR and -d1 or d1
+		local axisX = axisY:Cross(axisZ)
+		local pos = apex + axisZ * (L1 * 0.5) + axisY * (L2 * 0.5)
+
+		specs[#specs + 1] = {
+			key = key,
+			partType = "Wedge",
+			size = V(thickness, L2, L1),
+			color = color,
+			mat = mat,
+			trans = trans or 0,
+			relCF = CFrame.fromMatrix(pos, axisX, axisY, axisZ),
+		}
+	end
+
+	local function addTri(specs, a, b, c, thickness, color, mat, trans, key)
+		local ab = (b - a).Magnitude
+		local bc = (c - b).Magnitude
+		local ca = (a - c).Magnitude
+
+		local apex, e1, e2
+		if ab >= bc and ab >= ca then
+			apex, e1, e2 = c, a, b
+		elseif bc >= ab and bc >= ca then
+			apex, e1, e2 = a, b, c
+		else
+			apex, e1, e2 = b, c, a
+		end
+
+		local dir = e2 - e1
+		local L = dir.Magnitude
+		if L < 1e-4 then return end
+		dir = dir.Unit
+
+		local foot = e1 + dir * (apex - e1):Dot(dir)
+		addWedgeTri(specs, foot, apex, e1, thickness, color, mat, trans, key)
+		addWedgeTri(specs, foot, apex, e2, thickness, color, mat, trans, key)
+	end
+
+	local function addQuad(specs, a, b, c, d, thickness, color, mat, trans, key)
+		addTri(specs, a, b, c, thickness, color, mat, trans, key)
+		addTri(specs, a, c, d, thickness, color, mat, trans, key)
+	end
+
+	local function addLoft(specs, rings, sides, thickness, color, mat, trans, capTop, capBot, key)
+		local pts = {}
+		for i, r in ipairs(rings) do
+			local ring = {}
+			for k = 1, sides do
+				local th = ((k - 1) / sides) * math.pi * 2
+				ring[k] = r.pos + V(math.cos(th) * r.rx, 0, math.sin(th) * r.rz)
+			end
+			pts[i] = ring
+		end
+
+		for ri = 1, #rings - 1 do
+			local lo, hi = pts[ri], pts[ri + 1]
+			for k = 1, sides do
+				local nk = (k % sides) + 1
+				addQuad(specs, lo[k], lo[nk], hi[nk], hi[k], thickness, color, mat, trans, key)
+			end
+		end
+
+		if capTop then
+			local center = rings[#rings].pos
+			local top = pts[#rings]
+			for k = 1, sides do
+				local nk = (k % sides) + 1
+				addTri(specs, center, top[k], top[nk], thickness, color, mat, trans, key)
+			end
+		end
+
+		if capBot then
+			local center = rings[1].pos
+			local bot = pts[1]
+			for k = 1, sides do
+				local nk = (k % sides) + 1
+				addTri(specs, center, bot[nk], bot[k], thickness, color, mat, trans, key)
+			end
+		end
+	end
+
+	local function addOctaCap(specs, center, rx, rz, height, thickness, color, mat, trans, key)
+		local sides = 8
+		local top = center + V(0, height, 0)
+		local bot = center - V(0, height * 0.55, 0)
+		local ring = {}
+		for k = 1, sides do
+			local th = ((k - 1) / sides) * math.pi * 2
+			ring[k] = center + V(math.cos(th) * rx, 0, math.sin(th) * rz)
+		end
+		for k = 1, sides do
+			local nk = (k % sides) + 1
+			addTri(specs, top, ring[k], ring[nk], thickness, color, mat, trans, key)
+			addTri(specs, bot, ring[nk], ring[k], thickness, color, mat, trans, key)
+		end
+	end
+
+	local function addSpire(specs, baseCF, radius, height, thickness, color, mat, trans, key)
+		local apex = baseCF * V(0, height, 0)
+		local corners = {
+			baseCF * V(-radius, 0, -radius),
+			baseCF * V(radius, 0, -radius),
+			baseCF * V(radius, 0, radius),
+			baseCF * V(-radius, 0, radius),
+		}
+		for i = 1, 4 do
+			local ni = (i % 4) + 1
+			addTri(specs, corners[i], corners[ni], apex, thickness, color, mat, trans, key)
+		end
+	end
+
+	-------------------------------------------------------------------
 	-- SCULPTED MINOS PRIME BLUEPRINTS
 	-------------------------------------------------------------------
 	local function getMinosHeadSpecs()
-		local specs = {
-			-- Sculpted Neck Column + Tendons + Pulsing Carotid Arteries
-			{ partType = "Cylinder", size = V(0.50, 0.34, 0.34), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = C(0, -0.44, 0.06) * angles(0, 0, 90) },
-			{ partType = "Cylinder", size = V(0.48, 0.16, 0.16), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.10, relCF = C(0, -0.44, 0.12) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.11, 0.38, 0.11), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-0.11, -0.40, -0.02) * angles(-18, 0, -16) },
-			{ partType = "Normal",   size = V(0.11, 0.38, 0.11), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0.11, -0.40, -0.02) * angles(-18, 0, 16) },
-			{ partType = "Normal",   size = V(0.06, 0.40, 0.06), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-0.14, -0.40, 0.04) * angles(-8, 0, -10) },
-			{ partType = "Normal",   size = V(0.06, 0.40, 0.06), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0.14, -0.40, 0.04) * angles(-8, 0, 10) },
+		local specs = {}
+		local th = LOWPOLY_THICKNESS
+		local glass, inner, deep = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER, PALETTE.FLESH_DEEP
 
-			-- True Recessed Hollow Pitch-Black Face Abyss
-			{ partType = "Cylinder", size = V(0.46, 0.54, 0.54), color = PALETTE.FACE_VOID, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.03, -0.10) * angles(0, 90, 0) },
-			{ partType = "Normal",   size = V(0.50, 0.58, 0.16), color = PALETTE.FACE_VOID, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.03, 0.04) },
-			{ partType = "Normal",   size = V(0.46, 0.56, 0.24), color = PALETTE.FACE_VOID, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.03, -0.22) },
+		-- Pescoço + tendões + carótidas pulsantes
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.50, 0.34, 0.34), color = glass, mat = Enum.Material.Glass, trans = 0.34, relCF = C(0, -0.44, 0.06) * angles(0, 0, 90) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.48, 0.16, 0.16), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.10, relCF = C(0, -0.44, 0.12) * angles(0, 0, 90) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.11, 0.38, 0.11), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-0.11, -0.40, -0.02) * angles(-18, 0, -16) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.11, 0.38, 0.11), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0.11, -0.40, -0.02) * angles(-18, 0, 16) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.06, 0.40, 0.06), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-0.14, -0.40, 0.04) * angles(-8, 0, -10) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.06, 0.40, 0.06), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0.14, -0.40, 0.04) * angles(-8, 0, 10) }
 
-			-- Sculpted Skull Dome, Zygomatic Cheekbones, Brow Ridge & Chiseled Jaw
-			{ partType = "Normal",   size = V(0.84, 0.78, 0.36), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, 0.06, 0.24) },
-			{ partType = "Ball",     size = V(0.82, 0.72, 0.68), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.36, relCF = C(0, 0.08, 0.14) },
-			{ partType = "Normal",   size = V(0.18, 0.72, 0.58), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(-0.34, 0.04, -0.06) },
-			{ partType = "Normal",   size = V(0.18, 0.72, 0.58), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(0.34, 0.04, -0.06) },
-			{ partType = "Wedge",    size = V(0.22, 0.24, 0.26), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(-0.27, -0.10, -0.32) * angles(0, 22, -16) },
-			{ partType = "Wedge",    size = V(0.22, 0.24, 0.26), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0.27, -0.10, -0.32) * angles(0, -22, 16) },
-			{ partType = "Normal",   size = V(0.86, 0.16, 0.52), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.18, relCF = C(0, 0.37, -0.10) },
-			{ partType = "Wedge",    size = V(0.80, 0.16, 0.22), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.26, relCF = C(0, 0.37, -0.34) },
-			{ partType = "Normal",   size = V(0.60, 0.15, 0.44), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0, -0.28, -0.12) },
-			{ partType = "Wedge",    size = V(0.56, 0.16, 0.22), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.26, relCF = C(0, -0.29, -0.33) * angles(180, 0, 0) },
-			{ partType = "Ball",     size = V(0.28, 0.34, 0.28), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.08, relCF = C(0, 0.08, 0.24), light = true },
-
-			-- 2-Tier Architectural Crown Collar + 13 Uneven Fortress Prisms + Inner Energy Seams
-			{ partType = "Normal",   size = V(0.90, 0.14, 0.88), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0, 0.47, 0.04) },
-			{ partType = "Normal",   size = V(0.80, 0.11, 0.78), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, 0.54, 0.04) },
-			{ partType = "Normal",   size = V(0.16, 0.88, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.00, 0.94, -0.34) * angles(-6, 0, 0) },
-			{ partType = "Normal",   size = V(0.14, 0.62, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.18, 0.82, -0.33) * angles(-5, 8, 3) },
-			{ partType = "Normal",   size = V(0.14, 0.68, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.18, 0.85, -0.33) * angles(-5, -8, -3) },
-			{ partType = "Normal",   size = V(0.17, 1.06, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(-0.34, 1.02, -0.24) * angles(-4, 20, 6) },
-			{ partType = "Normal",   size = V(0.17, 0.98, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.34, 0.98, -0.24) * angles(-4, -20, -6) },
-			{ partType = "Normal",   size = V(0.16, 0.72, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.38, 0.86, 0.04) * angles(0, 0, 7) },
-			{ partType = "Normal",   size = V(0.16, 0.78, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.38, 0.89, 0.04) * angles(0, 0, -7) },
-			{ partType = "Normal",   size = V(0.16, 0.86, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.35, 0.94, 0.26) * angles(6, -14, 6) },
-			{ partType = "Normal",   size = V(0.16, 0.92, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.35, 0.97, 0.26) * angles(6, 14, -6) },
-			{ partType = "Normal",   size = V(0.19, 1.14, 0.19), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(-0.18, 1.06, 0.36) * angles(8, 0, 3) },
-			{ partType = "Normal",   size = V(0.19, 0.98, 0.19), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.18, 0.98, 0.36) * angles(8, 0, -3) },
-			{ partType = "Normal",   size = V(0.15, 0.74, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.00, 0.86, 0.38) * angles(9, 0, 0) },
-			{ partType = "Normal",   size = V(0.05, 0.64, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(0.00, 0.90, -0.34) * angles(-6, 0, 0) },
-			{ partType = "Normal",   size = V(0.05, 0.78, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(-0.34, 0.96, -0.24) * angles(-4, 20, 6) },
-			{ partType = "Normal",   size = V(0.05, 0.74, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(0.34, 0.94, -0.24) * angles(-4, -20, -6) },
-			{ partType = "Normal",   size = V(0.06, 0.84, 0.06), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(-0.18, 1.00, 0.36) * angles(8, 0, 3) },
+		-- Crânio low-poly facetado (8 lados, 6 anéis, tampas trianguladas)
+		local skullRings = {
+			{ pos = V(0, -0.32, 0.03), rx = 0.23, rz = 0.25 },
+			{ pos = V(0, -0.16, 0.02), rx = 0.33, rz = 0.33 },
+			{ pos = V(0, 0.04, 0.00), rx = 0.43, rz = 0.41 },
+			{ pos = V(0, 0.24, 0.01), rx = 0.44, rz = 0.42 },
+			{ pos = V(0, 0.42, 0.02), rx = 0.33, rz = 0.33 },
+			{ pos = V(0, 0.53, 0.03), rx = 0.16, rz = 0.18 },
 		}
+		addLoft(specs, skullRings, 8, th, glass, Enum.Material.Glass, 0.30, true, true)
+
+		-- Abismo facial preto (oco real)
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.46, 0.54, 0.54), color = PALETTE.FACE_VOID, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.03, -0.10) * angles(0, 90, 0) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.50, 0.58, 0.16), color = PALETTE.FACE_VOID, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.03, 0.04) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.46, 0.56, 0.24), color = PALETTE.FACE_VOID, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, 0.03, -0.22) }
+
+		-- Arco superciliar (brow ridge) facetado
+		addQuad(specs,
+			V(-0.40, 0.17, -0.29), V(0.40, 0.17, -0.29),
+			V(0.33, 0.30, -0.44), V(-0.33, 0.30, -0.44),
+			th, inner, Enum.Material.SmoothPlastic, 0.20)
+		addQuad(specs,
+			V(-0.33, 0.30, -0.44), V(0.33, 0.30, -0.44),
+			V(0.30, 0.34, -0.20), V(-0.30, 0.34, -0.20),
+			th, deep, Enum.Material.SmoothPlastic, 0.24)
+
+		-- Zigomáticos / maçãs do rosto
+		addQuad(specs,
+			V(-0.42, 0.12, -0.24), V(-0.14, 0.06, -0.42),
+			V(-0.16, -0.08, -0.38), V(-0.41, -0.02, -0.20),
+			th, inner, Enum.Material.SmoothPlastic, 0.22)
+		addQuad(specs,
+			V(0.42, 0.12, -0.24), V(0.41, -0.02, -0.20),
+			V(0.16, -0.08, -0.38), V(0.14, 0.06, -0.42),
+			th, inner, Enum.Material.SmoothPlastic, 0.22)
+
+		-- Mandíbula esculpida
+		addQuad(specs,
+			V(-0.36, -0.10, -0.30), V(-0.06, -0.30, -0.34),
+			V(-0.05, -0.36, -0.08), V(-0.34, -0.16, 0.00),
+			th, inner, Enum.Material.SmoothPlastic, 0.22)
+		addQuad(specs,
+			V(0.36, -0.10, -0.30), V(0.34, -0.16, 0.00),
+			V(0.05, -0.36, -0.08), V(0.06, -0.30, -0.34),
+			th, inner, Enum.Material.SmoothPlastic, 0.22)
+		addQuad(specs,
+			V(-0.13, -0.31, -0.35), V(0.13, -0.31, -0.35),
+			V(0.10, -0.14, -0.43), V(-0.10, -0.14, -0.43),
+			th, glass, Enum.Material.Glass, 0.26)
+
+		-- Núcleo de energia craniano
+		specs[#specs + 1] = { partType = "Ball", size = V(0.28, 0.34, 0.28), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.08, relCF = C(0, 0.08, 0.24), light = true }
+
+		-- Colar da coroa em 2 níveis
+		specs[#specs + 1] = { partType = "Normal", size = V(0.90, 0.14, 0.88), color = PALETTE.CROWN_ICE, mat = Enum.Material.Glass, trans = 0.22, relCF = C(0, 0.46, 0.04) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.80, 0.11, 0.78), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, 0.53, 0.04) }
+
+		-- 13 pináculos piramidais reais (triângulos 3D) + veios de energia
+		local spires = {
+			{ pos = V(0.00, 0.52, -0.32), h = 0.92, r = 0.085, ax = -9,  ay = 0,   az = 0 },
+			{ pos = V(-0.19, 0.51, -0.31), h = 0.62, r = 0.070, ax = -8,  ay = 8,   az = 3 },
+			{ pos = V(0.19, 0.51, -0.31), h = 0.68, r = 0.070, ax = -8,  ay = -8,  az = -3 },
+			{ pos = V(-0.35, 0.50, -0.22), h = 1.06, r = 0.085, ax = -6,  ay = 20,  az = 6 },
+			{ pos = V(0.35, 0.50, -0.22), h = 0.98, r = 0.085, ax = -6,  ay = -20, az = -6 },
+			{ pos = V(-0.40, 0.49, 0.02), h = 0.72, r = 0.075, ax = 0,   ay = 0,   az = 7 },
+			{ pos = V(0.40, 0.49, 0.02), h = 0.78, r = 0.075, ax = 0,   ay = 0,   az = -7 },
+			{ pos = V(-0.36, 0.50, 0.26), h = 0.86, r = 0.075, ax = 6,   ay = -14, az = 6 },
+			{ pos = V(0.36, 0.50, 0.26), h = 0.92, r = 0.075, ax = 6,   ay = 14,  az = -6 },
+			{ pos = V(-0.18, 0.52, 0.36), h = 1.14, r = 0.085, ax = 8,   ay = 0,   az = 3 },
+			{ pos = V(0.18, 0.52, 0.36), h = 0.98, r = 0.085, ax = 8,   ay = 0,   az = -3 },
+			{ pos = V(0.00, 0.51, 0.39), h = 0.74, r = 0.070, ax = 9,   ay = 0,   az = 0 },
+			{ pos = V(0.00, 0.54, 0.02), h = 1.24, r = 0.095, ax = 0,   ay = 0,   az = 0 },
+		}
+		for _, s in ipairs(spires) do
+			local baseCF = C(s.pos) * angles(s.ax, s.ay, s.az)
+			addSpire(specs, baseCF, s.r, s.h, th, PALETTE.CROWN_ICE, Enum.Material.Glass, 0.20)
+			specs[#specs + 1] = {
+				partType = "Normal",
+				size = V(0.045, s.h * 0.62, 0.045),
+				color = PALETTE.PRIME_CYAN,
+				mat = Enum.Material.Neon,
+				trans = 0.16,
+				relCF = baseCF * C(0, s.h * 0.36, 0),
+			}
+		end
+
 		return specs
 	end
 
 	local function getMinosChestSpecs()
-		return {
-			{ partType = "Normal",   size = V(1.74, 0.88, 0.76), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.38, relCF = C(0, 0.12, 0.02) },
-			{ partType = "Wedge",    size = V(0.38, 0.76, 0.66), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.36, relCF = C(-0.84, 0.06, 0.04) * angles(180, 90, 0) },
-			{ partType = "Wedge",    size = V(0.38, 0.76, 0.66), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.36, relCF = C(0.84, 0.06, 0.04) * angles(180, -90, 0) },
-			{ partType = "Wedge",    size = V(0.68, 0.68, 0.24), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(-0.46, 0.14, 0.36) * angles(0, 168, 180) },
-			{ partType = "Wedge",    size = V(0.68, 0.68, 0.24), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0.46, 0.14, 0.36) * angles(0, -168, 180) },
+		local specs = {}
+		local th = LOWPOLY_THICKNESS
+		local glass, inner, deep = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER, PALETTE.FLESH_DEEP
 
-			-- Sculpted Pectoralis Major Plates
-			{ partType = "Normal",   size = V(0.76, 0.44, 0.20), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-0.44, 0.22, -0.34) * angles(-6, 10, 0) },
-			{ partType = "Normal",   size = V(0.76, 0.44, 0.20), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0.44, 0.22, -0.34) * angles(-6, -10, 0) },
-			{ partType = "Wedge",    size = V(0.74, 0.20, 0.24), color = PALETTE.FLESH_DEEP,  mat = Enum.Material.SmoothPlastic, trans = 0.28, relCF = C(-0.44, -0.04, -0.34) * angles(180, 10, 0) },
-			{ partType = "Wedge",    size = V(0.74, 0.20, 0.24), color = PALETTE.FLESH_DEEP,  mat = Enum.Material.SmoothPlastic, trans = 0.28, relCF = C(0.44, -0.04, -0.34) * angles(180, -10, 0) },
-
-			-- Clavicles & Trapezius Slope
-			{ partType = "Cylinder", size = V(0.84, 0.14, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(-0.48, 0.48, -0.22) * angles(0, 12, -10) },
-			{ partType = "Cylinder", size = V(0.84, 0.14, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(0.48, 0.48, -0.22) * angles(0, -12, 10) },
-			{ partType = "Wedge",    size = V(0.48, 0.36, 0.68), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(-0.52, 0.62, 0.08) * angles(0, 90, -14) },
-			{ partType = "Wedge",    size = V(0.48, 0.36, 0.68), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0.52, 0.62, 0.08) * angles(0, -90, 14) },
-
-			-- Sculpted Multi-Part Deltoid Caps
-			{ partType = "Ball",     size = V(0.64, 0.64, 0.64), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.32, relCF = C(-1.02, 0.24, 0.02) },
-			{ partType = "Ball",     size = V(0.64, 0.64, 0.64), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.32, relCF = C(1.02, 0.24, 0.02) },
-			{ partType = "Ball",     size = V(0.48, 0.54, 0.50), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-1.04, 0.22, 0.00) },
-			{ partType = "Ball",     size = V(0.48, 0.54, 0.50), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(1.04, 0.22, 0.00) },
-
-			-- Oversized Anatomical Exposed Prime Heart
-			{ partType = "Ball",     size = V(0.46, 0.58, 0.42), color = PALETTE.HEART_RED,   mat = Enum.Material.Neon,          trans = 0.02, relCF = C(-0.18, 0.12, -0.06) * angles(8, 0, -14), light = true },
-			{ partType = "Ball",     size = V(0.32, 0.36, 0.30), color = PALETTE.HEART_DARK,  mat = Enum.Material.SmoothPlastic, trans = 0.04, relCF = C(0.02, 0.22, -0.04) },
-			{ partType = "Ball",     size = V(0.28, 0.38, 0.26), color = PALETTE.HEART_CORE,  mat = Enum.Material.Neon,          trans = 0.00, relCF = C(-0.20, 0.10, -0.10) * angles(8, 0, -14) },
-			{ partType = "Cylinder", size = V(0.30, 0.14, 0.14), color = PALETTE.HEART_RED,   mat = Enum.Material.Neon,          trans = 0.02, relCF = C(-0.08, 0.40, -0.04) * angles(0, 0, 68) },
-			{ partType = "Cylinder", size = V(0.22, 0.11, 0.11), color = PALETTE.HEART_DARK,  mat = Enum.Material.SmoothPlastic, trans = 0.02, relCF = C(0.06, 0.38, -0.02) * angles(0, 0, 112) },
-
-			-- Branching Circulatory System + Glowing Dorsal Spine
-			{ partType = "Normal",   size = V(0.10, 0.62, 0.10), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-0.02, 0.00, -0.06) * angles(0, 0, -16), light = true },
-			{ partType = "Normal",   size = V(0.08, 0.68, 0.08), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.05, relCF = C(0.32, 0.30, -0.06) * angles(0, 0, 66) },
-			{ partType = "Normal",   size = V(0.08, 0.66, 0.08), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.05, relCF = C(-0.42, 0.28, -0.04) * angles(0, 0, -64) },
-			{ partType = "Normal",   size = V(0.07, 0.48, 0.07), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0.76, 0.26, -0.02) * angles(0, 0, 82) },
-			{ partType = "Normal",   size = V(0.07, 0.48, 0.07), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(-0.82, 0.26, -0.02) * angles(0, 0, -82) },
-			{ partType = "Normal",   size = V(0.05, 0.48, 0.05), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0.38, -0.02, -0.10) * angles(0, 0, 46) },
-			{ partType = "Normal",   size = V(0.05, 0.48, 0.05), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(-0.44, -0.06, -0.10) * angles(0, 0, -44) },
-			{ partType = "Normal",   size = V(0.05, 0.46, 0.05), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0.08, 0.36, 0.08) * angles(12, 0, 14) },
-			{ partType = "Cylinder", size = V(0.86, 0.16, 0.16), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.08, relCF = C(0, 0.12, 0.18) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.24, 0.10, 0.18), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, 0.42, 0.24) },
-			{ partType = "Normal",   size = V(0.24, 0.10, 0.18), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, 0.20, 0.24) },
-			{ partType = "Normal",   size = V(0.22, 0.10, 0.18), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, -0.02, 0.24) },
-			{ partType = "Normal",   size = V(0.20, 0.10, 0.18), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, -0.24, 0.24) },
+		-- Caixa torácica low-poly (loft 8 lados / 4 anéis)
+		local ribRings = {
+			{ pos = V(0, -0.44, 0.02), rx = 0.44, rz = 0.34 },
+			{ pos = V(0, -0.16, 0.02), rx = 0.70, rz = 0.42 },
+			{ pos = V(0, 0.18, 0.02), rx = 0.88, rz = 0.47 },
+			{ pos = V(0, 0.44, 0.03), rx = 0.72, rz = 0.40 },
 		}
+		addLoft(specs, ribRings, 8, th, glass, Enum.Material.Glass, 0.36, true, true)
+
+		-- Peitorais facetados
+		addQuad(specs,
+			V(-0.80, 0.42, -0.30), V(-0.10, 0.36, -0.40),
+			V(-0.12, 0.02, -0.44), V(-0.78, 0.06, -0.34),
+			th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs,
+			V(0.80, 0.42, -0.30), V(0.78, 0.06, -0.34),
+			V(0.12, 0.02, -0.44), V(0.10, 0.36, -0.40),
+			th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs,
+			V(-0.80, 0.06, -0.34), V(-0.12, 0.02, -0.44),
+			V(-0.12, -0.14, -0.36), V(-0.76, -0.12, -0.26),
+			th, deep, Enum.Material.SmoothPlastic, 0.28)
+		addQuad(specs,
+			V(0.80, 0.06, -0.34), V(0.76, -0.12, -0.26),
+			V(0.12, -0.14, -0.36), V(0.12, 0.02, -0.44),
+			th, deep, Enum.Material.SmoothPlastic, 0.28)
+
+		-- Trapézio / ombros
+		addQuad(specs,
+			V(-0.86, 0.52, -0.18), V(-0.20, 0.60, -0.10),
+			V(-0.22, 0.50, 0.28), V(-0.82, 0.44, 0.24),
+			th, inner, Enum.Material.SmoothPlastic, 0.26)
+		addQuad(specs,
+			V(0.86, 0.52, -0.18), V(0.82, 0.44, 0.24),
+			V(0.22, 0.50, 0.28), V(0.20, 0.60, -0.10),
+			th, inner, Enum.Material.SmoothPlastic, 0.26)
+
+		-- Clavículas
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.84, 0.14, 0.14), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(-0.48, 0.48, -0.22) * angles(0, 12, -10) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.84, 0.14, 0.14), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(0.48, 0.48, -0.22) * angles(0, -12, 10) }
+
+		-- Deltóides octaédricos facetados
+		addOctaCap(specs, V(-1.04, 0.24, 0.01), 0.34, 0.34, 0.26, th, glass, Enum.Material.Glass, 0.32)
+		addOctaCap(specs, V(1.04, 0.24, 0.01), 0.34, 0.34, 0.26, th, glass, Enum.Material.Glass, 0.32)
+		addOctaCap(specs, V(-1.04, 0.22, 0.00), 0.24, 0.25, 0.20, th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addOctaCap(specs, V(1.04, 0.22, 0.00), 0.24, 0.25, 0.20, th, inner, Enum.Material.SmoothPlastic, 0.24)
+
+		-- Coração Prime exposto
+		specs[#specs + 1] = { partType = "Ball", size = V(0.46, 0.58, 0.42), color = PALETTE.HEART_RED, mat = Enum.Material.Neon, trans = 0.02, relCF = C(-0.18, 0.12, -0.06) * angles(8, 0, -14), light = true }
+		specs[#specs + 1] = { partType = "Ball", size = V(0.32, 0.36, 0.30), color = PALETTE.HEART_DARK, mat = Enum.Material.SmoothPlastic, trans = 0.04, relCF = C(0.02, 0.22, -0.04) }
+		specs[#specs + 1] = { partType = "Ball", size = V(0.28, 0.38, 0.26), color = PALETTE.HEART_CORE, mat = Enum.Material.Neon, trans = 0.00, relCF = C(-0.20, 0.10, -0.10) * angles(8, 0, -14) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.30, 0.14, 0.14), color = PALETTE.HEART_RED, mat = Enum.Material.Neon, trans = 0.02, relCF = C(-0.08, 0.40, -0.04) * angles(0, 0, 68) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.22, 0.11, 0.11), color = PALETTE.HEART_DARK, mat = Enum.Material.SmoothPlastic, trans = 0.02, relCF = C(0.06, 0.38, -0.02) * angles(0, 0, 112) }
+
+		-- Sistema circulatório + espinha dorsal
+		specs[#specs + 1] = { partType = "Normal", size = V(0.10, 0.62, 0.10), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-0.02, 0.00, -0.06) * angles(0, 0, -16), light = true }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.08, 0.68, 0.08), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.05, relCF = C(0.32, 0.30, -0.06) * angles(0, 0, 66) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.08, 0.66, 0.08), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.05, relCF = C(-0.42, 0.28, -0.04) * angles(0, 0, -64) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.07, 0.48, 0.07), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0.76, 0.26, -0.02) * angles(0, 0, 82) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.07, 0.48, 0.07), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(-0.82, 0.26, -0.02) * angles(0, 0, -82) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.05, 0.48, 0.05), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0.38, -0.02, -0.10) * angles(0, 0, 46) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.05, 0.48, 0.05), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(-0.44, -0.06, -0.10) * angles(0, 0, -44) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.05, 0.46, 0.05), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0.08, 0.36, 0.08) * angles(12, 0, 14) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.86, 0.16, 0.16), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.08, relCF = C(0, 0.12, 0.18) * angles(0, 0, 90) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.24, 0.10, 0.18), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0.42, 0.24) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.24, 0.10, 0.18), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0.20, 0.24) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.22, 0.10, 0.18), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, -0.02, 0.24) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.20, 0.10, 0.18), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, -0.24, 0.24) }
+
+		return specs
 	end
 
 	local function getMinosAbdomenSpecs()
-		return {
-			{ partType = "Normal",   size = V(1.22, 0.86, 0.62), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.38, relCF = ID_CF },
-			{ partType = "Normal",   size = V(0.34, 0.20, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-0.20, 0.26, -0.28) * angles(-4, 6, 0) },
-			{ partType = "Normal",   size = V(0.34, 0.20, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0.20, 0.26, -0.28) * angles(-4, -6, 0) },
-			{ partType = "Normal",   size = V(0.32, 0.20, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-0.19, 0.02, -0.28) * angles(0, 6, 0) },
-			{ partType = "Normal",   size = V(0.32, 0.20, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0.19, 0.02, -0.28) * angles(0, -6, 0) },
-			{ partType = "Normal",   size = V(0.30, 0.22, 0.14), color = PALETTE.FLESH_DEEP,  mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(-0.17, -0.22, -0.26) * angles(6, 6, 0) },
-			{ partType = "Normal",   size = V(0.30, 0.22, 0.14), color = PALETTE.FLESH_DEEP,  mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0.17, -0.22, -0.26) * angles(6, -6, 0) },
-			{ partType = "Wedge",    size = V(0.24, 0.68, 0.44), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.28, relCF = C(-0.56, 0.00, 0.00) * angles(180, 90, 0) },
-			{ partType = "Wedge",    size = V(0.24, 0.68, 0.44), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.28, relCF = C(0.56, 0.00, 0.00) * angles(180, -90, 0) },
-			{ partType = "Normal",   size = V(0.10, 0.82, 0.10), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(0, 0.04, -0.06) },
-			{ partType = "Normal",   size = V(0.06, 0.56, 0.06), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(-0.16, -0.18, -0.08) * angles(0, 0, -24) },
-			{ partType = "Normal",   size = V(0.06, 0.56, 0.06), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0.16, -0.18, -0.08) * angles(0, 0, 24) },
-			{ partType = "Cylinder", size = V(0.84, 0.14, 0.14), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.08, relCF = C(0, 0.02, 0.18) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.18, 0.10, 0.16), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, 0.18, 0.22) },
-			{ partType = "Normal",   size = V(0.18, 0.10, 0.16), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, -0.08, 0.22) },
+		local specs = {}
+		local th = LOWPOLY_THICKNESS
+		local glass, inner, deep = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER, PALETTE.FLESH_DEEP
+
+		local waistRings = {
+			{ pos = V(0, -0.42, 0.01), rx = 0.44, rz = 0.34 },
+			{ pos = V(0, -0.10, 0.01), rx = 0.50, rz = 0.36 },
+			{ pos = V(0, 0.30, 0.01), rx = 0.56, rz = 0.38 },
 		}
+		addLoft(specs, waistRings, 6, th, glass, Enum.Material.Glass, 0.38, true, true)
+
+		-- Abdominais facetados
+		addQuad(specs, V(-0.34, 0.30, -0.26), V(-0.05, 0.30, -0.32), V(-0.05, 0.12, -0.34), V(-0.33, 0.12, -0.28), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(0.34, 0.30, -0.26), V(0.33, 0.12, -0.28), V(0.05, 0.12, -0.34), V(0.05, 0.30, -0.32), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(-0.32, 0.06, -0.28), V(-0.05, 0.06, -0.33), V(-0.05, -0.12, -0.33), V(-0.31, -0.12, -0.27), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(0.32, 0.06, -0.28), V(0.31, -0.12, -0.27), V(0.05, -0.12, -0.33), V(0.05, 0.06, -0.33), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(-0.30, -0.14, -0.26), V(-0.05, -0.14, -0.31), V(-0.05, -0.34, -0.28), V(-0.28, -0.34, -0.22), th, deep, Enum.Material.SmoothPlastic, 0.26)
+		addQuad(specs, V(0.30, -0.14, -0.26), V(0.28, -0.34, -0.22), V(0.05, -0.34, -0.28), V(0.05, -0.14, -0.31), th, deep, Enum.Material.SmoothPlastic, 0.26)
+
+		-- Oblíquos facetados
+		addQuad(specs, V(-0.50, 0.26, -0.16), V(-0.30, 0.24, -0.24), V(-0.26, -0.20, -0.20), V(-0.46, -0.22, -0.10), th, inner, Enum.Material.SmoothPlastic, 0.28)
+		addQuad(specs, V(0.50, 0.26, -0.16), V(0.46, -0.22, -0.10), V(0.26, -0.20, -0.20), V(0.30, 0.24, -0.24), th, inner, Enum.Material.SmoothPlastic, 0.28)
+
+		specs[#specs + 1] = { partType = "Normal", size = V(0.10, 0.82, 0.10), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(0, 0.04, -0.06) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.06, 0.56, 0.06), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(-0.16, -0.18, -0.08) * angles(0, 0, -24) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.06, 0.56, 0.06), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0.16, -0.18, -0.08) * angles(0, 0, 24) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.84, 0.14, 0.14), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.08, relCF = C(0, 0.02, 0.18) * angles(0, 0, 90) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.18, 0.10, 0.16), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, 0.18, 0.22) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.18, 0.10, 0.16), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, -0.08, 0.22) }
+
+		return specs
 	end
 
 	local function getMinosPelvisSpecs()
-		return {
-			{ partType = "Normal",   size = V(1.26, 0.44, 0.62), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = C(0, 0.00, 0) },
-			{ partType = "Wedge",    size = V(0.68, 0.38, 0.30), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, -0.06, -0.24) * angles(180, 0, 0) },
-			{ partType = "Wedge",    size = V(0.24, 0.34, 0.54), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(-0.56, 0.06, 0.02) * angles(0, 90, 0) },
-			{ partType = "Wedge",    size = V(0.24, 0.34, 0.54), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0.56, 0.06, 0.02) * angles(0, -90, 0) },
-			{ partType = "Ball",     size = V(0.56, 0.44, 0.46), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(-0.32, -0.06, 0.18) },
-			{ partType = "Ball",     size = V(0.56, 0.44, 0.46), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0.32, -0.06, 0.18) },
-			{ partType = "Cylinder", size = V(1.06, 0.18, 0.18), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(0, -0.10, -0.04) },
-			{ partType = "Normal",   size = V(0.07, 0.38, 0.07), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.05, relCF = C(-0.24, -0.04, -0.06) * angles(0, 0, -48) },
-			{ partType = "Normal",   size = V(0.07, 0.38, 0.07), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.05, relCF = C(0.24, -0.04, -0.06) * angles(0, 0, 48) },
+		local specs = {}
+		local th = LOWPOLY_THICKNESS
+		local glass, inner = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER
+
+		local pelvisRings = {
+			{ pos = V(0, -0.26, 0.01), rx = 0.42, rz = 0.32 },
+			{ pos = V(0, 0.00, 0.01), rx = 0.62, rz = 0.38 },
+			{ pos = V(0, 0.20, 0.01), rx = 0.56, rz = 0.36 },
 		}
+		addLoft(specs, pelvisRings, 6, th, glass, Enum.Material.Glass, 0.34, true, true)
+
+		addQuad(specs, V(-0.34, 0.10, -0.30), V(0.34, 0.10, -0.30), V(0.26, -0.20, -0.34), V(-0.26, -0.20, -0.34), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(-0.58, 0.16, 0.02), V(-0.30, 0.14, -0.06), V(-0.28, -0.14, -0.02), V(-0.52, -0.16, 0.06), th, inner, Enum.Material.SmoothPlastic, 0.26)
+		addQuad(specs, V(0.58, 0.16, 0.02), V(0.52, -0.16, 0.06), V(0.28, -0.14, -0.02), V(0.30, 0.14, -0.06), th, inner, Enum.Material.SmoothPlastic, 0.26)
+
+		specs[#specs + 1] = { partType = "Ball", size = V(0.56, 0.44, 0.46), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(-0.32, -0.06, 0.18) }
+		specs[#specs + 1] = { partType = "Ball", size = V(0.56, 0.44, 0.46), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0.32, -0.06, 0.18) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(1.06, 0.18, 0.18), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(0, -0.10, -0.04) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.07, 0.38, 0.07), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.05, relCF = C(-0.24, -0.04, -0.06) * angles(0, 0, -48) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.07, 0.38, 0.07), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.05, relCF = C(0.24, -0.04, -0.06) * angles(0, 0, 48) }
+
+		return specs
 	end
 
 	local function getMinosUpperArmSpecs(side)
-		return {
-			{ partType = "Normal", size = V(0.50, 0.96, 0.50), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = C(0, -0.50, 0) },
-			{ partType = "Ball",   size = V(0.42, 0.62, 0.40), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, -0.46, -0.08) },
-			{ partType = "Ball",   size = V(0.40, 0.58, 0.38), color = PALETTE.FLESH_DEEP,  mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0, -0.44, 0.10) },
-			{ partType = "Normal", size = V(0.08, 0.86, 0.08), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-side * 0.06, -0.48, -0.06) },
-			{ partType = "Normal", size = V(0.05, 0.42, 0.05), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(side * 0.06, -0.64, -0.08) * angles(0, 0, side * 18) },
-			{ partType = "Ball",   size = V(0.36, 0.36, 0.36), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -MINOS_UPPER_ARM_LEN, 0) },
-			{ partType = "Ball",   size = V(0.22, 0.22, 0.22), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, -MINOS_UPPER_ARM_LEN, 0.06) },
+		local specs = {}
+		local th = LOWPOLY_THICKNESS
+		local glass, inner, deep = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER, PALETTE.FLESH_DEEP
+
+		local armRings = {
+			{ pos = V(0, -0.05, 0.00), rx = 0.24, rz = 0.24 },
+			{ pos = V(0, -0.28, 0.00), rx = 0.27, rz = 0.26 },
+			{ pos = V(0, -0.70, 0.00), rx = 0.21, rz = 0.21 },
+			{ pos = V(0, -MINOS_UPPER_ARM_LEN + 0.04, 0.00), rx = 0.15, rz = 0.15 },
 		}
+		addLoft(specs, armRings, 6, th, glass, Enum.Material.Glass, 0.34, true, true)
+
+		addQuad(specs, V(-0.22, -0.16, -0.18), V(0.22, -0.16, -0.18), V(0.18, -0.56, -0.16), V(-0.18, -0.56, -0.16), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(-0.20, -0.16, 0.18), V(-0.16, -0.56, 0.16), V(0.16, -0.56, 0.16), V(0.20, -0.16, 0.18), th, deep, Enum.Material.SmoothPlastic, 0.26)
+
+		specs[#specs + 1] = { partType = "Normal", size = V(0.08, 0.86, 0.08), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-side * 0.06, -0.48, -0.06) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.05, 0.42, 0.05), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(side * 0.06, -0.64, -0.08) * angles(0, 0, side * 18) }
+		specs[#specs + 1] = { partType = "Ball", size = V(0.36, 0.36, 0.36), color = glass, mat = Enum.Material.Glass, trans = 0.30, relCF = C(0, -MINOS_UPPER_ARM_LEN, 0) }
+		specs[#specs + 1] = { partType = "Ball", size = V(0.22, 0.22, 0.22), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, -MINOS_UPPER_ARM_LEN, 0.06) }
+
+		return specs
 	end
 
 	local function getMinosForearmSpecs(side)
+		local th = LOWPOLY_THICKNESS
+		local glass, inner = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER
 		local specs = {
-			{ partType = "Normal", size = V(0.42, 0.94, 0.42), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = C(0, -0.48, 0) },
-			{ partType = "Wedge",  size = V(0.34, 0.62, 0.22), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(side * 0.06, -0.36, -0.10) * angles(180, 0, side * 8) },
-			{ partType = "Normal", size = V(0.07, 0.84, 0.07), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.05, relCF = C(-side * 0.04, -0.48, -0.04) },
+			{ partType = "Normal", size = V(0.42, 0.94, 0.42), color = glass, mat = Enum.Material.Glass, trans = 0.34, relCF = C(0, -0.48, 0) },
+			{ partType = "Wedge", size = V(0.34, 0.62, 0.22), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(side * 0.06, -0.36, -0.10) * angles(180, 0, side * 8) },
+			{ partType = "Normal", size = V(0.07, 0.84, 0.07), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.05, relCF = C(-side * 0.04, -0.48, -0.04) },
 		}
 
 		local coils = 12
@@ -558,56 +801,78 @@ return function(Core)
 		specs[#specs + 1] = { partType = "Normal", size = V(0.26, 0.07, 0.14), color = PALETTE.SNAKE_SHELL,  mat = Enum.Material.SmoothPlastic, trans = 0.02, relCF = headBaseCF * C(0, 0.10, 0.06) }
 		specs[#specs + 1] = { partType = "Normal", size = V(0.25, 0.06, 0.08), color = PALETTE.SERPENT_GOLD, mat = Enum.Material.Neon,          trans = 0.00, relCF = headBaseCF * C(0, 0.08, -0.10), light = true }
 
+		-- faceta extra low-poly no antebraço
+		addQuad(specs, V(-0.20, -0.10, -0.16), V(0.20, -0.10, -0.16), V(0.16, -0.70, -0.14), V(-0.16, -0.70, -0.14), th, inner, Enum.Material.SmoothPlastic, 0.26)
+
 		return specs
 	end
 
 	local function getMinosHandSpecs(side)
 		return {
-			{ partType = "Cylinder", size = V(0.16, 0.34, 0.34), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -0.04, 0) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.36, 0.26, 0.40), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -0.16, 0) },
-			{ partType = "Normal",   size = V(0.38, 0.10, 0.42), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0, -0.26, -0.02) },
-			{ partType = "Ball",     size = V(0.14, 0.14, 0.14), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-side * 0.04, -0.18, -0.10) },
-			{ partType = "Normal",   size = V(0.36, 0.14, 0.24), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0, -0.34, -0.14) * angles(-26, 0, 0) },
-			{ partType = "Normal",   size = V(0.34, 0.12, 0.20), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.28, relCF = C(0, -0.37, -0.02) * angles(-78, 0, 0) },
-			{ partType = "Normal",   size = V(0.13, 0.22, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(-side * 0.20, -0.24, -0.16) * angles(-38, 0, side * -28) },
+			{ partType = "Cylinder", size = V(0.16, 0.34, 0.34), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass, trans = 0.30, relCF = C(0, -0.04, 0) * angles(0, 0, 90) },
+			{ partType = "Normal", size = V(0.36, 0.26, 0.40), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass, trans = 0.30, relCF = C(0, -0.16, 0) },
+			{ partType = "Normal", size = V(0.38, 0.10, 0.42), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0, -0.26, -0.02) },
+			{ partType = "Ball", size = V(0.14, 0.14, 0.14), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-side * 0.04, -0.18, -0.10) },
+			{ partType = "Normal", size = V(0.36, 0.14, 0.24), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0, -0.34, -0.14) * angles(-26, 0, 0) },
+			{ partType = "Normal", size = V(0.34, 0.12, 0.20), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass, trans = 0.28, relCF = C(0, -0.37, -0.02) * angles(-78, 0, 0) },
+			{ partType = "Normal", size = V(0.13, 0.22, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(-side * 0.20, -0.24, -0.16) * angles(-38, 0, side * -28) },
 		}
 	end
 
 	local function getMinosThighSpecs(side)
-		return {
-			{ partType = "Ball",     size = V(0.46, 0.46, 0.46), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = ID_CF },
-			{ partType = "Normal",   size = V(0.58, 1.06, 0.58), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = C(0, -0.58, 0) },
-			{ partType = "Wedge",    size = V(0.30, 0.72, 0.26), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(side * 0.14, -0.48, -0.22) * angles(8, side * -12, 0) },
-			{ partType = "Ball",     size = V(0.42, 0.72, 0.36), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0, -0.46, -0.10) },
-			{ partType = "Ball",     size = V(0.30, 0.36, 0.28), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-side * 0.14, -0.82, -0.16) },
-			{ partType = "Ball",     size = V(0.44, 0.68, 0.38), color = PALETTE.FLESH_DEEP,  mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0, -0.54, 0.12) },
-			{ partType = "Normal",   size = V(0.09, 1.00, 0.09), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-side * 0.08, -0.58, -0.06) },
-			{ partType = "Normal",   size = V(0.05, 0.56, 0.05), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(side * 0.10, -0.72, -0.08) * angles(0, 0, side * 14) },
-			{ partType = "Cylinder", size = V(0.38, 0.30, 0.30), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -MINOS_THIGH_LEN, 0) },
-			{ partType = "Normal",   size = V(0.22, 0.20, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(0, -MINOS_THIGH_LEN + 0.04, -0.18) },
+		local specs = {}
+		local th = LOWPOLY_THICKNESS
+		local glass, inner, deep = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER, PALETTE.FLESH_DEEP
+
+		local thighRings = {
+			{ pos = V(0, -0.06, 0.00), rx = 0.24, rz = 0.24 },
+			{ pos = V(0, -0.34, 0.00), rx = 0.31, rz = 0.29 },
+			{ pos = V(0, -0.76, 0.00), rx = 0.24, rz = 0.24 },
+			{ pos = V(0, -MINOS_THIGH_LEN + 0.06, 0.00), rx = 0.17, rz = 0.17 },
 		}
+		addLoft(specs, thighRings, 6, th, glass, Enum.Material.Glass, 0.34, true, true)
+
+		addQuad(specs, V(-0.24, -0.14, -0.20), V(0.24, -0.14, -0.20), V(0.19, -0.68, -0.16), V(-0.19, -0.68, -0.16), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(-0.22, -0.14, 0.20), V(-0.18, -0.68, 0.16), V(0.18, -0.68, 0.16), V(0.22, -0.14, 0.20), th, deep, Enum.Material.SmoothPlastic, 0.26)
+
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.38, 0.30, 0.30), color = glass, mat = Enum.Material.Glass, trans = 0.30, relCF = C(0, -MINOS_THIGH_LEN, 0) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.09, 1.00, 0.09), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-side * 0.08, -0.58, -0.06) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.05, 0.56, 0.05), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(side * 0.10, -0.72, -0.08) * angles(0, 0, side * 14) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.22, 0.20, 0.14), color = inner, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(0, -MINOS_THIGH_LEN + 0.04, -0.18) }
+
+		return specs
 	end
 
 	local function getMinosShinSpecs(side)
-		return {
-			{ partType = "Ball",     size = V(0.36, 0.36, 0.36), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = ID_CF },
-			{ partType = "Normal",   size = V(0.46, 1.04, 0.46), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = C(0, -0.58, 0) },
-			{ partType = "Wedge",    size = V(0.24, 0.88, 0.18), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, -0.58, -0.20) * angles(180, 0, 0) },
-			{ partType = "Ball",     size = V(0.44, 0.56, 0.42), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, -0.38, 0.14) },
-			{ partType = "Wedge",    size = V(0.24, 0.54, 0.20), color = PALETTE.FLESH_DEEP,  mat = Enum.Material.SmoothPlastic, trans = 0.26, relCF = C(0, -0.82, 0.14) * angles(180, 180, 0) },
-			{ partType = "Normal",   size = V(0.08, 0.96, 0.08), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-side * 0.04, -0.58, -0.04) },
-			{ partType = "Normal",   size = V(0.05, 0.46, 0.05), color = PALETTE.VEIN_THIN,   mat = Enum.Material.Neon,          trans = 0.06, relCF = C(side * 0.06, -0.44, 0.06) * angles(0, 0, side * -14) },
-			{ partType = "Cylinder", size = V(0.30, 0.26, 0.26), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -MINOS_SHIN_LEN, 0) },
+		local specs = {}
+		local th = LOWPOLY_THICKNESS
+		local glass, inner, deep = PALETTE.FLESH_GLASS, PALETTE.FLESH_INNER, PALETTE.FLESH_DEEP
+
+		local shinRings = {
+			{ pos = V(0, -0.06, 0.00), rx = 0.20, rz = 0.20 },
+			{ pos = V(0, -0.32, 0.02), rx = 0.24, rz = 0.23 },
+			{ pos = V(0, -0.72, 0.01), rx = 0.17, rz = 0.18 },
+			{ pos = V(0, -MINOS_SHIN_LEN + 0.05, 0.00), rx = 0.12, rz = 0.12 },
 		}
+		addLoft(specs, shinRings, 6, th, glass, Enum.Material.Glass, 0.34, true, true)
+
+		addQuad(specs, V(-0.19, -0.12, 0.16), V(0.19, -0.12, 0.16), V(0.15, -0.60, 0.14), V(-0.15, -0.60, 0.14), th, inner, Enum.Material.SmoothPlastic, 0.24)
+		addQuad(specs, V(-0.17, -0.12, -0.16), V(-0.14, -0.72, -0.14), V(0.14, -0.72, -0.14), V(0.17, -0.12, -0.16), th, deep, Enum.Material.SmoothPlastic, 0.26)
+
+		specs[#specs + 1] = { partType = "Normal", size = V(0.08, 0.96, 0.08), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.04, relCF = C(-side * 0.04, -0.58, -0.04) }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.05, 0.46, 0.05), color = PALETTE.VEIN_THIN, mat = Enum.Material.Neon, trans = 0.06, relCF = C(side * 0.06, -0.44, 0.06) * angles(0, 0, side * -14) }
+		specs[#specs + 1] = { partType = "Cylinder", size = V(0.30, 0.26, 0.26), color = glass, mat = Enum.Material.Glass, trans = 0.30, relCF = C(0, -MINOS_SHIN_LEN, 0) }
+
+		return specs
 	end
 
 	local function getMinosFootSpecs()
 		return {
-			{ partType = "Normal", size = V(0.36, 0.18, 0.44), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -0.10, -0.02) },
-			{ partType = "Normal", size = V(0.40, 0.14, 0.68), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -0.29, -0.18) },
+			{ partType = "Normal", size = V(0.36, 0.18, 0.44), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass, trans = 0.30, relCF = C(0, -0.10, -0.02) },
+			{ partType = "Normal", size = V(0.40, 0.14, 0.68), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass, trans = 0.30, relCF = C(0, -0.29, -0.18) },
 			{ partType = "Wedge",  size = V(0.36, 0.18, 0.40), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(0, -0.16, -0.32) },
 			{ partType = "Wedge",  size = V(0.38, 0.14, 0.30), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(0, -0.29, -0.58) },
-			{ partType = "Normal", size = V(0.34, 0.04, 0.56), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.14, relCF = C(0, -0.35, -0.24) },
+			{ partType = "Normal", size = V(0.34, 0.04, 0.56), color = PALETTE.VEIN_CYAN, mat = Enum.Material.Neon, trans = 0.14, relCF = C(0, -0.35, -0.24) },
 		}
 	end
 
@@ -734,7 +999,6 @@ return function(Core)
 			SCALE = 1.08,
 			SOLE_DEPTH = MINOS_SOLE_DEPTH,
 
-			-- Fast, aggressive Prime Soul movement tuning
 			WALK_SPEED = 22,
 			SPRINT_SPEED = 42,
 			JUMP_POWER = 62,
@@ -875,7 +1139,6 @@ return function(Core)
 				return true
 			end
 
-			-- Death cue
 			local initChar = Core.getChar()
 			local initHum = initChar and initChar:FindFirstChildOfClass("Humanoid")
 			if initHum then
@@ -889,7 +1152,6 @@ return function(Core)
 				end)
 			end
 
-			-- LMB Boxing Combo + Synced Hitstun + 2-Stage Ground-Pin Finisher
 			STATE.custom.lmbConn = UserInputService.InputBegan:Connect(function(input, gp)
 				if not isAliveState() or gp or STATE.isSettingUp then return end
 				if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
@@ -932,7 +1194,6 @@ return function(Core)
 				Core.playSFX("PUNCH", cb.step == 4 and 0.80 or (0.98 + cb.step * 0.07), 0.92, "PARRY")
 			end)
 
-			-- [R] Full "THY END IS NOW!" 4-Hit Teleport Blitz / Aerial Overhead & [G] Phase 2 Overdrive
 			STATE.custom.keyConn = UserInputService.InputBegan:Connect(function(input, gp)
 				if not isAliveState() or gp or STATE.isSettingUp then return end
 				local now = os.clock()
@@ -1039,7 +1300,6 @@ return function(Core)
 			return specs
 		end,
 
-		-- [E] / SERPENT: "PREPARE THYSELF!"
 		onPrimary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
@@ -1067,7 +1327,6 @@ return function(Core)
 			Core.playSFX("PUNCH", 0.90, 0.95, "PARRY")
 		end,
 
-		-- [F] / JUDGEMENT: "JUDGEMENT!"
 		onSecondary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
@@ -1116,7 +1375,6 @@ return function(Core)
 			local dtStep = clamp(now - (STATE.custom.lastStepNow or now), 1 / 240, 0.05)
 			STATE.custom.lastStepNow = now
 
-			-- Step Impact Crater Stones & Ballistic Debris
 			local debrisList = STATE.custom.debris
 			for i = #debrisList, 1, -1 do
 				local d = debrisList[i]
@@ -1144,7 +1402,6 @@ return function(Core)
 				end
 			end
 
-			-- Auto-trigger Phase 2 below 50% HP
 			if hum and hum.MaxHealth > 0 and hum.Health > 0 and (hum.Health / hum.MaxHealth) <= 0.50 then
 				if not STATE.custom.autoPhase2Triggered then
 					STATE.custom.autoPhase2Triggered = true
@@ -1168,7 +1425,6 @@ return function(Core)
 				camYawLocal = clamp(math.atan2(-camLocalLook.X, -camLocalLook.Z) * 180 / math.pi, -38, 38)
 			end
 
-			-- Boxer Peek-a-Boo Breathing & Spine Articulation Offsets
 			local breathe = math.sin(t * (p2 and 4.2 or 3.1))
 			local guardBobL = math.sin(t * 3.8)
 			local guardBobR = math.cos(t * 3.8)
@@ -1375,7 +1631,6 @@ return function(Core)
 						rHandPitch, rHandRoll = 18 * k, -28 * k
 						lUpperPitch, lForePitch = lerp(lUpperPitch, -28, k), lerp(lForePitch, 48, k)
 					elseif cb.step == 1 then
-						-- M1 #1: Left Snap Jab
 						local w = clamp(cEl / 0.05, 0, 1)
 						local k = easeOutBack(clamp(cEl / 0.12, 0, 1))
 						local rec = clamp((cEl - 0.16) / 0.14, 0, 1)
@@ -1391,7 +1646,6 @@ return function(Core)
 						rUpperPitch = lerp(rUpperPitch, 56, w)
 						rForePitch = lerp(rForePitch, 108, w)
 					elseif cb.step == 2 then
-						-- M1 #2: Heavy Right Cross
 						local w = clamp(cEl / 0.05, 0, 1)
 						local k = easeOutBack(clamp(cEl / 0.12, 0, 1))
 						local rec = clamp((cEl - 0.16) / 0.14, 0, 1)
@@ -1407,7 +1661,6 @@ return function(Core)
 						lUpperPitch = lerp(lUpperPitch, 52, w)
 						lForePitch = lerp(lForePitch, 108, w)
 					elseif cb.step == 3 then
-						-- M1 #3: Left Hook (Lateral Whip)
 						local k = easeOutBack(clamp(cEl / 0.14, 0, 1))
 						pelvisYaw = lerp(pelvisYaw, -36, k)
 						torsoYaw = lerp(torsoYaw, -56, k)
@@ -1419,7 +1672,6 @@ return function(Core)
 						lForePitch = lerp(lForePitch, 64, k)
 						lHandRoll = lerp(lHandRoll, -45, k)
 					else
-						-- M1 #4: Windup -> Ground-Pin Impact (0.19s - 0.37s) -> Detonation Rip-Up (0.37s+)
 						if cEl < 0.14 then
 							local w = easeOutQuad(cEl / 0.14)
 							torsoY += 0.28 * w
@@ -1442,7 +1694,6 @@ return function(Core)
 							lUpperPitch = lerp(lUpperPitch, -40, k)
 							lForePitch = lerp(lForePitch, 44, k)
 						else
-							-- Rip fist out of the ground as the Prime detonation erupts
 							local rec = easeOutBack(clamp((cEl - 0.38) / 0.22, 0, 1))
 							torsoY -= 0.78 * (1 - rec)
 							pelvisPitch = lerp(-26, 8 * (1 - rec), rec)
@@ -1453,7 +1704,6 @@ return function(Core)
 						end
 					end
 
-					-- Synced Forward Step so Minos advances smoothly with the target's hitstun push
 					if not cb.lungeDone and cEl >= 0.03 then
 						cb.lungeDone = true
 						local tChar, tHRP = findNearestTarget(c, hrp.Position, COMBO_RANGE + 7, nil)
@@ -1471,7 +1721,6 @@ return function(Core)
 						end
 					end
 
-					-- Hit Registration (Stage 1 on M1 #4 pins target + spawns ground crater stones)
 					local hitFrame = (cb.step == 4 and not cb.uppercut) and 0.19 or 0.07
 					if not cb.hitDone and cEl >= hitFrame then
 						cb.hitDone = true
@@ -1489,7 +1738,6 @@ return function(Core)
 							Core.spawnFlash(impactPos - V(0, 1.2, 0), PALETTE.PRIME_CYAN, 1.0, 5.2, 0.20)
 							STATE.camShake = math.max(STATE.camShake, 0.55)
 
-							-- Spawn Ground Crater Stones + Initial Impact Shards!
 							spawnGroundCraterDebris(STATE, c, impactPos, 3.8, 8, true)
 
 							if tChar and tHRP then
@@ -1519,7 +1767,6 @@ return function(Core)
 						end
 					end
 
-					-- Stage 2 of 4th M1: Delayed Prime Ground Detonation + Wall-Splat Launch + Secondary Shards
 					if cb.step == 4 and not cb.uppercut and not cb.detonateDone and cEl >= 0.37 then
 						cb.detonateDone = true
 						local blastPos = cb.pinPos
@@ -1532,7 +1779,6 @@ return function(Core)
 						STATE.camShake = math.max(STATE.camShake, 0.82)
 						STATE.fovKick = math.max(STATE.fovKick, 11)
 
-						-- Launch extra flying rock & glowing energy debris out of the crater!
 						spawnGroundCraterDebris(STATE, c, blastPos, 4.4, 12, false)
 
 						local tChar = cb.pinTarget
@@ -1546,7 +1792,6 @@ return function(Core)
 							local flatDir = V(launchDir.X, 0, launchDir.Z)
 							flatDir = (flatDir.Magnitude > 0.1) and flatDir.Unit or hrp.CFrame.LookVector
 
-							-- Wall-Splat Check (~18 studs behind target)
 							local wallHit = raycastSurface(tHRP.Position, flatDir * 18, { c, tChar, getDebrisFolder() })
 							local kb = wallHit and WALLSPLAT_KNOCKBACK or FINISHER_KNOCKBACK
 
