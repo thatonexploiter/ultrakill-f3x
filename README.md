@@ -11,3 +11,4 @@ A Ultrakill script for F3X!
 - V1
 - V2
 - Minos prime
+- Gabriel
