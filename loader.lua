@@ -36,7 +36,7 @@ local SMILE = {
 
 	HeaderTop = Color3.fromRGB(204, 36, 36),
 	HeaderBot = Color3.fromRGB(122, 16, 16),
-	HeaderInactive = Color3.fromRGB(126, 122, 120),
+	HeaderInactive = Color3.fromRGB(108, 104, 102),
 
 	BtnFace = Color3.fromRGB(224, 220, 214),
 	BtnHover = Color3.fromRGB(238, 234, 228),
@@ -555,7 +555,7 @@ BootSplash.BorderSizePixel = 0
 BootSplash.ZIndex = 30
 BootSplash.Parent = MainFrame
 
-local bootScanlines = addScanlines(BootSplash, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 33, 98)
+addScanlines(BootSplash, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 33, 98)
 
 local bootLogo = createSmileyIcon(BootSplash, 44, UDim2.new(0.5, -22, 0.28, -22), SMILE.WinFace, SMILE.AccentRed)
 bootLogo.ZIndex = 31
@@ -600,250 +600,7 @@ BootBarFill.ZIndex = 32
 BootBarFill.Parent = BootBarTrack
 
 -- ============================================================================
--- SMILEOS 2.0 STARTUP NOTICE POPUP ("warning, for skids.")
--- ============================================================================
-local function showStartupNotice()
-	if not terminalAlive or not ScreenGui or not ScreenGui.Parent then return end
-	if ScreenGui:FindFirstChild("SkidWarningNotice") then return end
-
-	local NOTICE_W, NOTICE_H = 400, 224
-	local function computeNoticeScale()
-		local vp = getScreenSize(ScreenGui)
-		local isCompact = UserInputService.TouchEnabled or vp.X < 760 or vp.Y < 540
-		local fitScale = math.min((vp.X - 24) / NOTICE_W, (vp.Y - 24) / NOTICE_H)
-		if isCompact then
-			return math.clamp(fitScale, 0.52, 0.86)
-		end
-		return math.clamp(fitScale, 0.70, 1.0)
-	end
-
-	local noticeScaleVal = computeNoticeScale()
-	local vp = getScreenSize(ScreenGui)
-
-	local NoticeFrame = Instance.new("Frame")
-	NoticeFrame.Name = "SkidWarningNotice"
-	NoticeFrame.Size = UDim2.fromOffset(NOTICE_W, 28)
-	NoticeFrame.Position = UDim2.fromOffset(
-		math.max(0, math.floor((vp.X - NOTICE_W * noticeScaleVal) * 0.5)),
-		math.max(0, math.floor((vp.Y - NOTICE_H * noticeScaleVal) * 0.5))
-	)
-	NoticeFrame.BackgroundColor3 = SMILE.WinFace
-	NoticeFrame.BorderSizePixel = 0
-	NoticeFrame.Active = true
-	NoticeFrame.ClipsDescendants = true
-	NoticeFrame.ZIndex = 60
-	NoticeFrame.Parent = ScreenGui
-
-	local NoticeScale = Instance.new("UIScale")
-	NoticeScale.Scale = noticeScaleVal
-	NoticeScale.Parent = NoticeFrame
-
-	createBevel(NoticeFrame, false, 2)
-	addOutline(NoticeFrame, SMILE.BorderOuter, 1)
-
-	trackConn(ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-		if not NoticeFrame or not NoticeFrame.Parent or not NoticeScale or not NoticeScale.Parent then return end
-		NoticeScale.Scale = computeNoticeScale()
-		task.defer(function()
-			if NoticeFrame and NoticeFrame.Parent then
-				clampWindowToScreen(NoticeFrame, ScreenGui)
-			end
-		end)
-	end))
-
-	-- Crimson SmileOS 2.0 Title Bar
-	local NoticeTitleBar = Instance.new("Frame")
-	NoticeTitleBar.Name = "TitleBar"
-	NoticeTitleBar.Size = UDim2.new(1, -4, 0, 26)
-	NoticeTitleBar.Position = UDim2.fromOffset(2, 2)
-	NoticeTitleBar.BackgroundColor3 = SMILE.HeaderTop
-	NoticeTitleBar.BorderSizePixel = 0
-	NoticeTitleBar.Active = true
-	NoticeTitleBar.ZIndex = 62
-	NoticeTitleBar.Parent = NoticeFrame
-
-	local noticeGrad = Instance.new("UIGradient")
-	noticeGrad.Rotation = 90
-	noticeGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 58, 58)),
-		ColorSequenceKeypoint.new(0.18, SMILE.HeaderTop),
-		ColorSequenceKeypoint.new(1, SMILE.HeaderBot),
-	})
-	noticeGrad.Parent = NoticeTitleBar
-
-	createSmileyIcon(NoticeTitleBar, 18, UDim2.fromOffset(5, 4), SMILE.InsetLight, SMILE.TextDark)
-
-	local NoticeTitleText = Instance.new("TextLabel")
-	NoticeTitleText.Size = UDim2.new(1, -60, 1, 0)
-	NoticeTitleText.Position = UDim2.fromOffset(28, 0)
-	NoticeTitleText.BackgroundTransparency = 1
-	NoticeTitleText.Font = Enum.Font.GothamBold
-	NoticeTitleText.TextSize = 13
-	NoticeTitleText.TextColor3 = SMILE.TextLight
-	NoticeTitleText.TextStrokeTransparency = 0.65
-	NoticeTitleText.TextStrokeColor3 = Color3.new(0, 0, 0)
-	NoticeTitleText.TextXAlignment = Enum.TextXAlignment.Left
-	NoticeTitleText.TextTruncate = Enum.TextTruncate.AtEnd
-	NoticeTitleText.Text = "warning, for skids."
-	NoticeTitleText.ZIndex = 63
-	NoticeTitleText.Parent = NoticeTitleBar
-
-	local NoticeCloseX = Instance.new("TextButton")
-	NoticeCloseX.Size = UDim2.fromOffset(24, 20)
-	NoticeCloseX.Position = UDim2.new(1, -27, 0, 3)
-	NoticeCloseX.BackgroundColor3 = Color3.fromRGB(215, 60, 56)
-	NoticeCloseX.BorderSizePixel = 0
-	NoticeCloseX.Font = Enum.Font.GothamBold
-	NoticeCloseX.TextSize = 12
-	NoticeCloseX.TextColor3 = SMILE.TextLight
-	NoticeCloseX.Text = "X"
-	NoticeCloseX.AutoButtonColor = false
-	NoticeCloseX.ZIndex = 63
-	NoticeCloseX.Parent = NoticeTitleBar
-	local xBev = createBevel(NoticeCloseX, false, 1)
-	addOutline(NoticeCloseX, SMILE.BorderOuter, 1)
-
-	NoticeCloseX.MouseButton1Down:Connect(function()
-		xBev.setPressed(true)
-		playSfx("click")
-	end)
-	NoticeCloseX.MouseButton1Up:Connect(function() xBev.setPressed(false) end)
-	NoticeCloseX.MouseLeave:Connect(function() xBev.setPressed(false) end)
-
-	makeDraggable(NoticeTitleBar, NoticeFrame, ScreenGui)
-
-	-- Inset CRT Message Well
-	local NoticeWell = Instance.new("Frame")
-	NoticeWell.Size = UDim2.new(1, -16, 0, 138)
-	NoticeWell.Position = UDim2.fromOffset(8, 34)
-	NoticeWell.BackgroundColor3 = SMILE.InsetDark
-	NoticeWell.BorderSizePixel = 0
-	NoticeWell.ZIndex = 62
-	NoticeWell.Parent = NoticeFrame
-	createBevel(NoticeWell, true, 2)
-	addScanlines(NoticeWell, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 64, 34)
-
-	local NoticeBodyText = Instance.new("TextLabel")
-	NoticeBodyText.Size = UDim2.new(1, -18, 0, 82)
-	NoticeBodyText.Position = UDim2.fromOffset(9, 8)
-	NoticeBodyText.BackgroundTransparency = 1
-	NoticeBodyText.Font = Enum.Font.Code
-	NoticeBodyText.TextSize = 12
-	NoticeBodyText.TextColor3 = SMILE.TextLight
-	NoticeBodyText.TextXAlignment = Enum.TextXAlignment.Left
-	NoticeBodyText.TextYAlignment = Enum.TextYAlignment.Top
-	NoticeBodyText.TextWrapped = true
-	NoticeBodyText.Text = 'Hello dear user, this script is made by WuzRERBorn on Scriptblox, the griefing hater. if you are one of those "c00lkidds gui" enjoyer, well this script is not for you, you little fucker!'
-	NoticeBodyText.ZIndex = 63
-	NoticeBodyText.Parent = NoticeWell
-
-	local NoticeSigText = Instance.new("TextLabel")
-	NoticeSigText.Size = UDim2.new(1, -18, 0, 36)
-	NoticeSigText.Position = UDim2.fromOffset(9, 94)
-	NoticeSigText.BackgroundTransparency = 1
-	NoticeSigText.Font = Enum.Font.Code
-	NoticeSigText.TextSize = 12
-	NoticeSigText.TextColor3 = Color3.fromRGB(188, 108, 255)
-	NoticeSigText.TextXAlignment = Enum.TextXAlignment.Left
-	NoticeSigText.TextYAlignment = Enum.TextYAlignment.Top
-	NoticeSigText.TextWrapped = true
-	NoticeSigText.Text = "Enjoy the script\n- Wuz"
-	NoticeSigText.ZIndex = 63
-	NoticeSigText.Parent = NoticeWell
-
-	-- Green OK Button
-	local okBaseCol = Color3.fromRGB(46, 156, 66)
-	local okHoverCol = Color3.fromRGB(62, 184, 84)
-
-	local OkBtn = Instance.new("TextButton")
-	OkBtn.Size = UDim2.fromOffset(128, 32)
-	OkBtn.Position = UDim2.new(0.5, -64, 1, -42)
-	OkBtn.BackgroundColor3 = okBaseCol
-	OkBtn.BorderSizePixel = 0
-	OkBtn.Text = ""
-	OkBtn.AutoButtonColor = false
-	OkBtn.ZIndex = 62
-	OkBtn.Parent = NoticeFrame
-
-	local okBev = createBevel(OkBtn, false, 2)
-	addOutline(OkBtn, SMILE.BorderOuter, 1)
-
-	local OkInner = Instance.new("TextLabel")
-	OkInner.Size = UDim2.fromScale(1, 1)
-	OkInner.Position = UDim2.fromOffset(0, 0)
-	OkInner.BackgroundTransparency = 1
-	OkInner.Font = Enum.Font.GothamBold
-	OkInner.TextSize = 13
-	OkInner.TextColor3 = SMILE.TextLight
-	OkInner.TextStrokeTransparency = 0.72
-	OkInner.TextStrokeColor3 = Color3.new(0, 0, 0)
-	OkInner.Text = "OK"
-	OkInner.ZIndex = 65
-	OkInner.Parent = OkBtn
-
-	OkBtn.MouseEnter:Connect(function()
-		playSfx("hover")
-		TweenService:Create(OkBtn, TweenInfo.new(0.1), { BackgroundColor3 = okHoverCol }):Play()
-	end)
-	OkBtn.MouseLeave:Connect(function()
-		okBev.setPressed(false)
-		OkInner.Position = UDim2.fromOffset(0, 0)
-		TweenService:Create(OkBtn, TweenInfo.new(0.1), { BackgroundColor3 = okBaseCol }):Play()
-	end)
-	OkBtn.MouseButton1Down:Connect(function()
-		okBev.setPressed(true)
-		OkInner.Position = UDim2.fromOffset(1, 1)
-		playSfx("click")
-	end)
-	OkBtn.MouseButton1Up:Connect(function()
-		okBev.setPressed(false)
-		OkInner.Position = UDim2.fromOffset(0, 0)
-	end)
-
-	playSfx("warn")
-	TweenService:Create(NoticeFrame, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-		Size = UDim2.fromOffset(NOTICE_W, NOTICE_H),
-	}):Play()
-
-	local closing = false
-	local function closeNotice()
-		if closing or not NoticeFrame or not NoticeFrame.Parent then return end
-		closing = true
-		NoticeFrame.Active = false
-		OkBtn.Active = false
-		NoticeCloseX.Active = false
-
-		for _, d in ipairs(NoticeFrame:GetDescendants()) do
-			if d:IsA("TextLabel") then
-				TweenService:Create(d, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-					TextTransparency = 1,
-					TextStrokeTransparency = 1,
-				}):Play()
-			end
-		end
-
-		TweenService:Create(NoticeScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-			Scale = noticeScaleVal * 0.85,
-		}):Play()
-
-		local tw = TweenService:Create(NoticeFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
-			Size = UDim2.fromOffset(NOTICE_W, 0),
-			BackgroundTransparency = 1,
-		})
-		tw.Completed:Connect(function()
-			if NoticeFrame and NoticeFrame.Parent then
-				NoticeFrame:Destroy()
-			end
-		end)
-		tw:Play()
-	end
-
-	OkBtn.Activated:Connect(closeNotice)
-	NoticeCloseX.Activated:Connect(closeNotice)
-end
-
--- ============================================================================
--- LEFT SIDEBAR: SMILEOS TERMINAL MENU LIST
+-- LEFT SIDEBAR: MACHINES + REDESIGNED ANTI-GRIEF MODULE CARD
 -- ============================================================================
 local Sidebar = Instance.new("Frame")
 Sidebar.Size = UDim2.new(0, 174, 1, -8)
@@ -894,7 +651,7 @@ SideCountLbl.ZIndex = 5
 SideCountLbl.Parent = SideBanner
 
 local SideList = Instance.new("ScrollingFrame")
-SideList.Size = UDim2.new(1, -10, 1, -78)
+SideList.Size = UDim2.new(1, -10, 1, -124)
 SideList.Position = UDim2.fromOffset(5, 32)
 SideList.BackgroundTransparency = 1
 SideList.BorderSizePixel = 0
@@ -911,7 +668,7 @@ SideLayout.Parent = SideList
 
 local SideSep = Instance.new("Frame")
 SideSep.Size = UDim2.new(1, -12, 0, 2)
-SideSep.Position = UDim2.new(0, 6, 1, -40)
+SideSep.Position = UDim2.new(0, 6, 1, -88)
 SideSep.BackgroundColor3 = SMILE.BevelDark
 SideSep.BorderSizePixel = 0
 SideSep.ZIndex = 4
@@ -925,32 +682,98 @@ SideSepLight.BorderSizePixel = 0
 SideSepLight.ZIndex = 4
 SideSepLight.Parent = SideSep
 
--- Anti-Grief Module Toggle Button (classic beveled OS button)
+-- Redesigned Anti-Grief CRT Module Card
+local AntiGriefCard = Instance.new("Frame")
+AntiGriefCard.Name = "AntiGriefModuleCard"
+AntiGriefCard.Size = UDim2.new(1, -10, 0, 77)
+AntiGriefCard.Position = UDim2.new(0, 5, 1, -82)
+AntiGriefCard.BackgroundColor3 = SMILE.InsetDark
+AntiGriefCard.BorderSizePixel = 0
+AntiGriefCard.ClipsDescendants = true
+AntiGriefCard.ZIndex = 4
+AntiGriefCard.Parent = Sidebar
+createBevel(AntiGriefCard, true, 2)
+addScanlines(AntiGriefCard, UDim2.new(1, -4, 1, -22), UDim2.fromOffset(2, 20), 5, 16)
+
+local AgCardHeader = Instance.new("Frame")
+AgCardHeader.Size = UDim2.new(1, -4, 0, 18)
+AgCardHeader.Position = UDim2.fromOffset(2, 2)
+AgCardHeader.BackgroundColor3 = SMILE.HeaderInactive
+AgCardHeader.BorderSizePixel = 0
+AgCardHeader.ZIndex = 5
+AgCardHeader.Parent = AntiGriefCard
+
+local AgHeaderTitle = Instance.new("TextLabel")
+AgHeaderTitle.Size = UDim2.new(1, -44, 1, 0)
+AgHeaderTitle.Position = UDim2.fromOffset(6, 0)
+AgHeaderTitle.BackgroundTransparency = 1
+AgHeaderTitle.Font = Enum.Font.GothamBold
+AgHeaderTitle.TextSize = 10
+AgHeaderTitle.TextColor3 = SMILE.TextLight
+AgHeaderTitle.TextXAlignment = Enum.TextXAlignment.Left
+AgHeaderTitle.Text = "ANTI-GRIEF"
+AgHeaderTitle.ZIndex = 6
+AgHeaderTitle.Parent = AgCardHeader
+
+local AgStateBadge = Instance.new("TextLabel")
+AgStateBadge.Size = UDim2.fromOffset(34, 12)
+AgStateBadge.Position = UDim2.new(1, -37, 0.5, -6)
+AgStateBadge.BackgroundColor3 = SMILE.InsetDark
+AgStateBadge.BorderSizePixel = 0
+AgStateBadge.Font = Enum.Font.Code
+AgStateBadge.TextSize = 9
+AgStateBadge.TextColor3 = SMILE.TextMutedLight
+AgStateBadge.Text = "OFF"
+AgStateBadge.ZIndex = 6
+AgStateBadge.Parent = AgCardHeader
+local agBadgeStroke = addOutline(AgStateBadge, SMILE.BevelDark, 1)
+
+local AgStatusText = Instance.new("TextLabel")
+AgStatusText.Size = UDim2.new(1, -12, 0, 14)
+AgStatusText.Position = UDim2.fromOffset(6, 23)
+AgStatusText.BackgroundTransparency = 1
+AgStatusText.Font = Enum.Font.Code
+AgStatusText.TextSize = 10
+AgStatusText.TextColor3 = SMILE.TextMutedLight
+AgStatusText.TextXAlignment = Enum.TextXAlignment.Left
+AgStatusText.TextTruncate = Enum.TextTruncate.AtEnd
+AgStatusText.Text = "STATE: UNLOADED"
+AgStatusText.ZIndex = 6
+AgStatusText.Parent = AntiGriefCard
+
 local AntiGriefBtn = Instance.new("TextButton")
 AntiGriefBtn.Name = "AntiGriefOption"
-AntiGriefBtn.Size = UDim2.new(1, -10, 0, 28)
-AntiGriefBtn.Position = UDim2.new(0, 5, 1, -33)
+AntiGriefBtn.Size = UDim2.new(1, -12, 0, 28)
+AntiGriefBtn.Position = UDim2.new(0, 6, 1, -34)
 AntiGriefBtn.BackgroundColor3 = SMILE.BtnFace
 AntiGriefBtn.BorderSizePixel = 0
-AntiGriefBtn.Font = Enum.Font.GothamBold
-AntiGriefBtn.TextSize = 12
-AntiGriefBtn.TextColor3 = SMILE.TextDark
-AntiGriefBtn.Text = "  ANTI-GRIEF.SYS"
-AntiGriefBtn.TextXAlignment = Enum.TextXAlignment.Left
+AntiGriefBtn.Text = ""
 AntiGriefBtn.AutoButtonColor = false
-AntiGriefBtn.ZIndex = 4
-AntiGriefBtn.Parent = Sidebar
+AntiGriefBtn.ZIndex = 6
+AntiGriefBtn.Parent = AntiGriefCard
 local agBtnBevel = createBevel(AntiGriefBtn, false, 2)
-addOutline(AntiGriefBtn, SMILE.BevelMid, 1)
+addOutline(AntiGriefBtn, SMILE.BorderOuter, 1)
 
 local agDot = Instance.new("Frame")
-agDot.Size = UDim2.fromOffset(8, 8)
-agDot.Position = UDim2.new(1, -15, 0.5, -4)
+agDot.Size = UDim2.fromOffset(7, 7)
+agDot.Position = UDim2.new(0, 8, 0.5, -3)
 agDot.BackgroundColor3 = SMILE.BevelDark
 agDot.BorderSizePixel = 0
-agDot.ZIndex = 6
+agDot.ZIndex = 8
 agDot.Parent = AntiGriefBtn
 addOutline(agDot, SMILE.BorderOuter, 1)
+
+local AgBtnLabel = Instance.new("TextLabel")
+AgBtnLabel.Size = UDim2.new(1, -22, 1, 0)
+AgBtnLabel.Position = UDim2.fromOffset(18, 0)
+AgBtnLabel.BackgroundTransparency = 1
+AgBtnLabel.Font = Enum.Font.GothamBold
+AgBtnLabel.TextSize = 11
+AgBtnLabel.TextColor3 = SMILE.TextDark
+AgBtnLabel.TextXAlignment = Enum.TextXAlignment.Center
+AgBtnLabel.Text = "LAUNCH SHIELD"
+AgBtnLabel.ZIndex = 8
+AgBtnLabel.Parent = AntiGriefBtn
 
 -- ============================================================================
 -- RIGHT WORKSPACE: MACHINE INSPECTOR + CONSOLE + TIP OF THE DAY
@@ -1580,7 +1403,6 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		MainFrame.Visible = not MainFrame.Visible
 		playSfx("click")
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 and startMenuOpen then
-		-- Close Start Menu if clicking elsewhere on screen
 		task.defer(function()
 			if not terminalAlive or not startMenuOpen then return end
 			local pos = UserInputService:GetMouseLocation()
@@ -1598,13 +1420,14 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 end))
 
 -- ============================================================================
--- REMOTE MODULE FETCHER & ANTI-GRIEF BRIDGE
+-- REMOTE MODULE FETCHER & LAZY ANTI-GRIEF BRIDGE + CONFIRM DIALOG
 -- ============================================================================
 local activeController = nil
 local activeCharId = nil
 local agController = nil
 local agLoading = false
 local agWindowOpen = false
+local agLoadFailed = false
 local isBusy = false
 local selectedChar = CHARACTERS[1]
 local sideButtons = {}
@@ -1646,19 +1469,73 @@ local function fetchAndCompile(relPath)
 	return fn, nil
 end
 
-local function updateAntiGriefButtonVisual(isOpen)
-	agWindowOpen = isOpen
+local function refreshAntiGriefCardUI()
 	if not AntiGriefBtn or not AntiGriefBtn.Parent then return end
-	agBtnBevel.setPressed(isOpen)
-	if isOpen then
+
+	if agLoading then
+		AgCardHeader.BackgroundColor3 = SMILE.HeaderBot
+		AgStateBadge.Text = "BOOT"
+		AgStateBadge.TextColor3 = SMILE.AccentGold
+		agBadgeStroke.Color = SMILE.AccentGold
+		AgStatusText.Text = "STATE: BOOTING..."
+		AgStatusText.TextColor3 = SMILE.AccentGold
+
+		agBtnBevel.setPressed(true)
+		AntiGriefBtn.BackgroundColor3 = SMILE.BtnLocked
+		AgBtnLabel.Text = "LOADING..."
+		AgBtnLabel.TextColor3 = SMILE.TextMutedDark
+		agDot.BackgroundColor3 = SMILE.AccentGold
+		return
+	end
+
+	if not agController then
+		AgCardHeader.BackgroundColor3 = agLoadFailed and SMILE.HeaderBot or SMILE.HeaderInactive
+		AgStateBadge.Text = agLoadFailed and "ERR" or "OFF"
+		AgStateBadge.TextColor3 = agLoadFailed and SMILE.AccentRed or SMILE.TextMutedLight
+		agBadgeStroke.Color = agLoadFailed and SMILE.AccentRed or SMILE.BevelDark
+		AgStatusText.Text = agLoadFailed and "STATE: LOAD ERROR" or "STATE: UNLOADED"
+		AgStatusText.TextColor3 = agLoadFailed and SMILE.AccentRed or SMILE.TextMutedLight
+
+		agBtnBevel.setPressed(false)
+		AntiGriefBtn.BackgroundColor3 = SMILE.BtnFace
+		AgBtnLabel.Text = agLoadFailed and "RETRY SHIELD" or "LAUNCH SHIELD"
+		AgBtnLabel.TextColor3 = SMILE.TextDark
+		agDot.BackgroundColor3 = agLoadFailed and SMILE.AccentRed or SMILE.BevelDark
+		return
+	end
+
+	if agWindowOpen then
+		AgCardHeader.BackgroundColor3 = SMILE.HeaderTop
+		AgStateBadge.Text = "ON"
+		AgStateBadge.TextColor3 = SMILE.SuccessGreen
+		agBadgeStroke.Color = SMILE.SuccessGreen
+		AgStatusText.Text = "STATE: PANEL OPEN"
+		AgStatusText.TextColor3 = SMILE.SuccessGreen
+
+		agBtnBevel.setPressed(true)
 		AntiGriefBtn.BackgroundColor3 = SMILE.BtnPressedRed
-		AntiGriefBtn.TextColor3 = SMILE.TextLight
+		AgBtnLabel.Text = "HIDE SHIELD"
+		AgBtnLabel.TextColor3 = SMILE.TextLight
 		agDot.BackgroundColor3 = SMILE.SuccessGreen
 	else
+		AgCardHeader.BackgroundColor3 = SMILE.HeaderBot
+		AgStateBadge.Text = "RDY"
+		AgStateBadge.TextColor3 = SMILE.AccentGold
+		agBadgeStroke.Color = SMILE.AccentGold
+		AgStatusText.Text = "STATE: STANDBY"
+		AgStatusText.TextColor3 = SMILE.TextLight
+
+		agBtnBevel.setPressed(false)
 		AntiGriefBtn.BackgroundColor3 = SMILE.BtnFace
-		AntiGriefBtn.TextColor3 = SMILE.TextDark
-		agDot.BackgroundColor3 = SMILE.BevelDark
+		AgBtnLabel.Text = "OPEN SHIELD"
+		AgBtnLabel.TextColor3 = SMILE.TextDark
+		agDot.BackgroundColor3 = SMILE.AccentGold
 	end
+end
+
+local function updateAntiGriefButtonVisual(isOpen)
+	agWindowOpen = isOpen == true
+	refreshAntiGriefCardUI()
 end
 
 local function loadAntiGrief(openAfterLoad)
@@ -1666,6 +1543,8 @@ local function loadAntiGrief(openAfterLoad)
 		return agController ~= nil
 	end
 	agLoading = true
+	agLoadFailed = false
+	refreshAntiGriefCardUI()
 
 	local agFn, agErr = fetchAndCompile("Antigrief.lua")
 	if not terminalAlive then
@@ -1673,15 +1552,21 @@ local function loadAntiGrief(openAfterLoad)
 		return false
 	end
 	if not agFn then
-		logLine("Antigrief.lua warning: " .. tostring(agErr), SMILE.AccentGold)
+		playSfx("warn")
+		logLine("Antigrief.lua error: " .. tostring(agErr), SMILE.AccentRed)
 		agLoading = false
+		agLoadFailed = true
+		refreshAntiGriefCardUI()
 		return false
 	end
 
 	local okMod, agModule = pcall(agFn)
 	if not okMod then
+		playSfx("warn")
 		logLine("Error loading Antigrief.lua: " .. tostring(agModule), SMILE.AccentRed)
 		agLoading = false
+		agLoadFailed = true
+		refreshAntiGriefCardUI()
 		return false
 	end
 
@@ -1696,16 +1581,22 @@ local function loadAntiGrief(openAfterLoad)
 	if type(agModule) == "function" then
 		local okInit, initRes = pcall(agModule, ctx)
 		if not okInit then
+			playSfx("warn")
 			logLine("Runtime error in Antigrief.lua: " .. tostring(initRes), SMILE.AccentRed)
 			agLoading = false
+			agLoadFailed = true
+			refreshAntiGriefCardUI()
 			return false
 		end
 		ctrl = initRes
 	elseif type(agModule) == "table" and type(agModule.init) == "function" then
 		local okInit, initRes = pcall(agModule.init, ctx)
 		if not okInit then
+			playSfx("warn")
 			logLine("Init error in Antigrief.lua: " .. tostring(initRes), SMILE.AccentRed)
 			agLoading = false
+			agLoadFailed = true
+			refreshAntiGriefCardUI()
 			return false
 		end
 		ctrl = initRes or agModule
@@ -1721,12 +1612,312 @@ local function loadAntiGrief(openAfterLoad)
 
 	agController = ctrl
 	agLoading = false
+	agLoadFailed = false
+	playSfx("bootDone")
 	logLine("Antigrief.lua online.", SMILE.SuccessGreen)
 
 	if openAfterLoad and type(agController) == "table" and type(agController.setOpen) == "function" then
 		agController.setOpen(true)
+	else
+		refreshAntiGriefCardUI()
 	end
 	return true
+end
+
+local function showAntiGriefConfirm()
+	if not terminalAlive or not ScreenGui or not ScreenGui.Parent then return end
+	if ScreenGui:FindFirstChild("AntiGriefConfirmDialog") then return end
+
+	local DIALOG_W, DIALOG_H = 412, 232
+	local function computeDialogScale()
+		local vp = getScreenSize(ScreenGui)
+		local isCompact = UserInputService.TouchEnabled or vp.X < 760 or vp.Y < 540
+		local fitScale = math.min((vp.X - 24) / DIALOG_W, (vp.Y - 24) / DIALOG_H)
+		if isCompact then
+			return math.clamp(fitScale, 0.52, 0.86)
+		end
+		return math.clamp(fitScale, 0.70, 1.0)
+	end
+
+	local dialogScaleVal = computeDialogScale()
+	local vp = getScreenSize(ScreenGui)
+
+	local DialogFrame = Instance.new("Frame")
+	DialogFrame.Name = "AntiGriefConfirmDialog"
+	DialogFrame.Size = UDim2.fromOffset(DIALOG_W, 28)
+	DialogFrame.Position = UDim2.fromOffset(
+		math.max(0, math.floor((vp.X - DIALOG_W * dialogScaleVal) * 0.5)),
+		math.max(0, math.floor((vp.Y - DIALOG_H * dialogScaleVal) * 0.5))
+	)
+	DialogFrame.BackgroundColor3 = SMILE.WinFace
+	DialogFrame.BorderSizePixel = 0
+	DialogFrame.Active = true
+	DialogFrame.ClipsDescendants = true
+	DialogFrame.ZIndex = 60
+	DialogFrame.Parent = ScreenGui
+
+	local DialogScale = Instance.new("UIScale")
+	DialogScale.Scale = dialogScaleVal
+	DialogScale.Parent = DialogFrame
+
+	createBevel(DialogFrame, false, 2)
+	addOutline(DialogFrame, SMILE.BorderOuter, 1)
+
+	local sizeConn = ScreenGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if not DialogFrame or not DialogFrame.Parent or not DialogScale or not DialogScale.Parent then return end
+		DialogScale.Scale = computeDialogScale()
+		task.defer(function()
+			if DialogFrame and DialogFrame.Parent then
+				clampWindowToScreen(DialogFrame, ScreenGui)
+			end
+		end)
+	end)
+
+	-- Crimson SmileOS 2.0 Title Bar
+	local DialogTitleBar = Instance.new("Frame")
+	DialogTitleBar.Name = "TitleBar"
+	DialogTitleBar.Size = UDim2.new(1, -4, 0, 26)
+	DialogTitleBar.Position = UDim2.fromOffset(2, 2)
+	DialogTitleBar.BackgroundColor3 = SMILE.HeaderTop
+	DialogTitleBar.BorderSizePixel = 0
+	DialogTitleBar.Active = true
+	DialogTitleBar.ZIndex = 62
+	DialogTitleBar.Parent = DialogFrame
+
+	local dialogGrad = Instance.new("UIGradient")
+	dialogGrad.Rotation = 90
+	dialogGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 58, 58)),
+		ColorSequenceKeypoint.new(0.18, SMILE.HeaderTop),
+		ColorSequenceKeypoint.new(1, SMILE.HeaderBot),
+	})
+	dialogGrad.Parent = DialogTitleBar
+
+	createSmileyIcon(DialogTitleBar, 18, UDim2.fromOffset(5, 4), SMILE.InsetLight, SMILE.TextDark)
+
+	local DialogTitleText = Instance.new("TextLabel")
+	DialogTitleText.Size = UDim2.new(1, -60, 1, 0)
+	DialogTitleText.Position = UDim2.fromOffset(28, 0)
+	DialogTitleText.BackgroundTransparency = 1
+	DialogTitleText.Font = Enum.Font.GothamBold
+	DialogTitleText.TextSize = 13
+	DialogTitleText.TextColor3 = SMILE.TextLight
+	DialogTitleText.TextStrokeTransparency = 0.65
+	DialogTitleText.TextStrokeColor3 = Color3.new(0, 0, 0)
+	DialogTitleText.TextXAlignment = Enum.TextXAlignment.Left
+	DialogTitleText.TextTruncate = Enum.TextTruncate.AtEnd
+	DialogTitleText.Text = "SmileOS 2.0  -  ANTI-GRIEF WARNING"
+	DialogTitleText.ZIndex = 63
+	DialogTitleText.Parent = DialogTitleBar
+
+	local DialogCloseX = Instance.new("TextButton")
+	DialogCloseX.Size = UDim2.fromOffset(24, 20)
+	DialogCloseX.Position = UDim2.new(1, -27, 0, 3)
+	DialogCloseX.BackgroundColor3 = Color3.fromRGB(215, 60, 56)
+	DialogCloseX.BorderSizePixel = 0
+	DialogCloseX.Font = Enum.Font.GothamBold
+	DialogCloseX.TextSize = 12
+	DialogCloseX.TextColor3 = SMILE.TextLight
+	DialogCloseX.Text = "X"
+	DialogCloseX.AutoButtonColor = false
+	DialogCloseX.ZIndex = 63
+	DialogCloseX.Parent = DialogTitleBar
+	local xBev = createBevel(DialogCloseX, false, 1)
+	addOutline(DialogCloseX, SMILE.BorderOuter, 1)
+
+	DialogCloseX.MouseButton1Down:Connect(function()
+		xBev.setPressed(true)
+		playSfx("click")
+	end)
+	DialogCloseX.MouseButton1Up:Connect(function() xBev.setPressed(false) end)
+	DialogCloseX.MouseLeave:Connect(function() xBev.setPressed(false) end)
+
+	makeDraggable(DialogTitleBar, DialogFrame, ScreenGui)
+
+	-- Inset CRT Warning Well
+	local DialogWell = Instance.new("Frame")
+	DialogWell.Size = UDim2.new(1, -16, 0, 146)
+	DialogWell.Position = UDim2.fromOffset(8, 34)
+	DialogWell.BackgroundColor3 = SMILE.InsetDark
+	DialogWell.BorderSizePixel = 0
+	DialogWell.ZIndex = 62
+	DialogWell.Parent = DialogFrame
+	createBevel(DialogWell, true, 2)
+	addScanlines(DialogWell, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), 64, 36)
+
+	local WarnTag = Instance.new("TextLabel")
+	WarnTag.Size = UDim2.new(1, -18, 0, 18)
+	WarnTag.Position = UDim2.fromOffset(9, 7)
+	WarnTag.BackgroundTransparency = 1
+	WarnTag.Font = Enum.Font.Code
+	WarnTag.TextSize = 11
+	WarnTag.TextColor3 = SMILE.AccentGold
+	WarnTag.TextXAlignment = Enum.TextXAlignment.Left
+	WarnTag.Text = "[!] MODULE: Antigrief.lua  //  CONFIRM EXECUTION"
+	WarnTag.ZIndex = 63
+	WarnTag.Parent = DialogWell
+
+	local DialogBodyText = Instance.new("TextLabel")
+	DialogBodyText.Size = UDim2.new(1, -18, 1, -34)
+	DialogBodyText.Position = UDim2.fromOffset(9, 28)
+	DialogBodyText.BackgroundTransparency = 1
+	DialogBodyText.Font = Enum.Font.Code
+	DialogBodyText.TextSize = 12
+	DialogBodyText.TextColor3 = SMILE.TextLight
+	DialogBodyText.TextXAlignment = Enum.TextXAlignment.Left
+	DialogBodyText.TextYAlignment = Enum.TextYAlignment.Top
+	DialogBodyText.TextWrapped = true
+	DialogBodyText.Text = "Yo, this is a feature for making the hackers on f3x dont destroy the map and do a bunch of shit on it, yet the script is not perfect, so it can cause lags and unexpected actions, are you sure you wanna load it up?"
+	DialogBodyText.ZIndex = 63
+	DialogBodyText.Parent = DialogWell
+
+	-- Confirm / Cancel Button Row
+	local BtnRow = Instance.new("Frame")
+	BtnRow.Size = UDim2.new(1, -16, 0, 32)
+	BtnRow.Position = UDim2.new(0, 8, 1, -42)
+	BtnRow.BackgroundTransparency = 1
+	BtnRow.ZIndex = 62
+	BtnRow.Parent = DialogFrame
+
+	local function makeDialogBtn(text, size, pos, baseCol, hoverCol, txtCol)
+		local btn = Instance.new("TextButton")
+		btn.Size = size
+		btn.Position = pos
+		btn.BackgroundColor3 = baseCol
+		btn.BorderSizePixel = 0
+		btn.Text = ""
+		btn.AutoButtonColor = false
+		btn.ZIndex = 62
+		btn.Parent = BtnRow
+
+		local bev = createBevel(btn, false, 2)
+		addOutline(btn, SMILE.BorderOuter, 1)
+
+		local inner = Instance.new("TextLabel")
+		inner.Size = UDim2.fromScale(1, 1)
+		inner.Position = UDim2.fromOffset(0, 0)
+		inner.BackgroundTransparency = 1
+		inner.Font = Enum.Font.GothamBold
+		inner.TextSize = 12
+		inner.TextColor3 = txtCol
+		inner.TextStrokeTransparency = (txtCol == SMILE.TextLight) and 0.72 or 1
+		inner.TextStrokeColor3 = Color3.new(0, 0, 0)
+		inner.Text = text
+		inner.ZIndex = 65
+		inner.Parent = btn
+
+		btn.MouseEnter:Connect(function()
+			playSfx("hover")
+			TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundColor3 = hoverCol }):Play()
+		end)
+		btn.MouseLeave:Connect(function()
+			bev.setPressed(false)
+			inner.Position = UDim2.fromOffset(0, 0)
+			TweenService:Create(btn, TweenInfo.new(0.1), { BackgroundColor3 = baseCol }):Play()
+		end)
+		btn.MouseButton1Down:Connect(function()
+			bev.setPressed(true)
+			inner.Position = UDim2.fromOffset(1, 1)
+			playSfx("click")
+		end)
+		btn.MouseButton1Up:Connect(function()
+			bev.setPressed(false)
+			inner.Position = UDim2.fromOffset(0, 0)
+		end)
+		return btn
+	end
+
+	local ConfirmBtn = makeDialogBtn(
+		"CONFIRM",
+		UDim2.new(0.5, -5, 1, 0),
+		UDim2.fromOffset(0, 0),
+		Color3.fromRGB(46, 156, 66),
+		Color3.fromRGB(62, 184, 84),
+		SMILE.TextLight
+	)
+
+	local CancelBtn = makeDialogBtn(
+		"CANCEL",
+		UDim2.new(0.5, -5, 1, 0),
+		UDim2.new(0.5, 5, 0, 0),
+		SMILE.BtnFace,
+		SMILE.BtnHover,
+		SMILE.TextDark
+	)
+
+	playSfx("warn")
+	TweenService:Create(DialogFrame, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Size = UDim2.fromOffset(DIALOG_W, DIALOG_H),
+	}):Play()
+
+	local closing = false
+	local function closeDialog(onClosed)
+		if closing or not DialogFrame or not DialogFrame.Parent then return end
+		closing = true
+		DialogFrame.Active = false
+		ConfirmBtn.Active = false
+		CancelBtn.Active = false
+		DialogCloseX.Active = false
+		if sizeConn then
+			pcall(function() sizeConn:Disconnect() end)
+			sizeConn = nil
+		end
+
+		for _, d in ipairs(DialogFrame:GetDescendants()) do
+			if d:IsA("TextLabel") then
+				TweenService:Create(d, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					TextTransparency = 1,
+					TextStrokeTransparency = 1,
+				}):Play()
+			end
+		end
+
+		TweenService:Create(DialogScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+			Scale = dialogScaleVal * 0.85,
+		}):Play()
+
+		local tw = TweenService:Create(DialogFrame, TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+			Size = UDim2.fromOffset(DIALOG_W, 0),
+			BackgroundTransparency = 1,
+		})
+		tw.Completed:Connect(function()
+			if DialogFrame and DialogFrame.Parent then
+				DialogFrame:Destroy()
+			end
+			if type(onClosed) == "function" then
+				onClosed()
+			end
+		end)
+		tw:Play()
+	end
+
+	ConfirmBtn.Activated:Connect(function()
+		closeDialog(function()
+			task.spawn(function()
+				loadAntiGrief(true)
+			end)
+		end)
+	end)
+
+	local function handleCancel()
+		closeDialog()
+		logLine("Anti-Grief launch cancelled.", SMILE.TextMutedLight)
+	end
+
+	CancelBtn.Activated:Connect(handleCancel)
+	DialogCloseX.Activated:Connect(handleCancel)
+end
+
+local function triggerAntiGriefAction()
+	if agLoading then
+		logLine("Antigrief.lua is still loading...", SMILE.AccentGold)
+		return
+	end
+	if type(agController) == "table" and type(agController.toggle) == "function" then
+		agController.toggle()
+		return
+	end
+	showAntiGriefConfirm()
 end
 
 local function markRigDeployGrace(seconds)
@@ -1742,6 +1933,7 @@ local function clearProtectedRig()
 end
 
 AntiGriefBtn.MouseEnter:Connect(function()
+	if agLoading then return end
 	if not agWindowOpen then
 		playSfx("hover")
 		TweenService:Create(AntiGriefBtn, TweenInfo.new(0.1), { BackgroundColor3 = SMILE.BtnHover }):Play()
@@ -1749,22 +1941,29 @@ AntiGriefBtn.MouseEnter:Connect(function()
 end)
 
 AntiGriefBtn.MouseLeave:Connect(function()
+	if agLoading then return end
+	agBtnBevel.setPressed(agWindowOpen)
+	AgBtnLabel.Position = UDim2.fromOffset(18, 0)
 	if not agWindowOpen then
 		TweenService:Create(AntiGriefBtn, TweenInfo.new(0.1), { BackgroundColor3 = SMILE.BtnFace }):Play()
 	end
 end)
 
-AntiGriefBtn.Activated:Connect(function()
+AntiGriefBtn.MouseButton1Down:Connect(function()
+	if agLoading then return end
+	agBtnBevel.setPressed(true)
+	AgBtnLabel.Position = UDim2.fromOffset(19, 1)
 	playSfx("click")
-	if type(agController) == "table" and type(agController.toggle) == "function" then
-		agController.toggle()
-	elseif agLoading then
-		logLine("Antigrief.lua is still loading...", SMILE.AccentGold)
-	else
-		task.spawn(function()
-			loadAntiGrief(true)
-		end)
-	end
+end)
+
+AntiGriefBtn.MouseButton1Up:Connect(function()
+	if agLoading then return end
+	agBtnBevel.setPressed(agWindowOpen)
+	AgBtnLabel.Position = UDim2.fromOffset(18, 0)
+end)
+
+AntiGriefBtn.Activated:Connect(function()
+	triggerAntiGriefAction()
 end)
 
 -- ============================================================================
@@ -2166,6 +2365,10 @@ local function addStartMenuItem(labelText, onClick, isDanger)
 	end)
 end
 
+addStartMenuItem("Anti-Grief Shield", function()
+	triggerAntiGriefAction()
+end)
+
 addStartMenuItem("Randomize Tip", function()
 	TipBar.Text = TIPS[math.random(1, #TIPS)]
 	logLine("Tip cycled.", SMILE.TextMutedLight)
@@ -2179,10 +2382,6 @@ addStartMenuItem("Toggle SFX", function()
 	sfxEnabled = not sfxEnabled
 	updateSfxVisual()
 	logLine("Terminal SFX " .. (sfxEnabled and "ENABLED." or "MUTED."), SMILE.TextMutedLight)
-end)
-
-addStartMenuItem("Startup Notice", function()
-	showStartupNotice()
 end)
 
 addStartMenuItem("Copy GitHub URL", function()
@@ -2232,6 +2431,7 @@ end)
 selectCharacter(CHARACTERS[1], true)
 refreshRigStateUI()
 updateSfxVisual()
+refreshAntiGriefCardUI()
 
 task.spawn(function()
 	TweenService:Create(MainFrame, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
@@ -2281,7 +2481,5 @@ task.spawn(function()
 	logLine("SmileOS 2.0 Terminal ready.", SMILE.SuccessGreen)
 	checkF3XStatus(true)
 	logLine("Select a machine and press DEPLOY. [RightShift] hides UI.", SMILE.TextMutedLight)
-
-	showStartupNotice()
-	loadAntiGrief(false)
+	logLine("Anti-Grief Shield is on standby (click LAUNCH SHIELD to load).", SMILE.TextMutedLight)
 end)
