@@ -265,8 +265,11 @@ local DEFAULT_CONFIG = {
 	},
 
 	MAX_CREATE_WORKERS = 20,
-	MAX_IN_FLIGHT = 1,
-	SEND_INTERVAL = 0.055,
+	MAX_IN_FLIGHT = 4,      -- concurrent SyncMove invocations (lanes)
+	SEND_INTERVAL = 0.02,   -- per-lane pacing floor
+	PENDING_DEPTH = 4,      -- poses in flight per part (per-part rate ~ PENDING_DEPTH / RTT)
+	PAYLOAD_CAP = 24,       -- max parts per invocation
+	ENABLE_MODEL_SYNC = true, -- move whole rigid buckets via one Model pivot entry
 	POS_EPS = 0.055,
 	ROT_EPS_DEG = 2.2,
 	SYNC_CHUNK = 120,
@@ -2229,59 +2232,161 @@ local function cfDiffExceeds(a, b, posEps, rotEpsDeg)
 	return math.acos(clamp(a.RightVector:Dot(b.RightVector), -1, 1)) >= rad(rotEpsDeg)
 end
 
-local function isDirty(b)
+-- Sync v2: up to PENDING_DEPTH poses in flight per part across MAX_IN_FLIGHT lanes.
+-- Per-part update rate ~= min(PENDING_DEPTH / RTT, 1 / SEND_INTERVAL).
+local function ensureSyncLanes()
+	if STATE.lanes then return STATE.lanes end
+	STATE.lanes = {}
+	for i = 1, CONFIG.MAX_IN_FLIGHT do
+		STATE.lanes[i] = { busy = false, sentAt = 0, lastSend = 0, rtt = 0, blocks = {}, token = 0 }
+	end
+	return STATE.lanes
+end
+
+local function syncRefCF(b)
+	if b.isModel then
+		local rep = b.seg.rep
+		if (b.pending or 0) > 0 and b.lastSentCF then return b.lastSentCF end
+		return (rep.serverCF or rep.targetCF) * b.seg.relInv[rep]
+	end
+	if (b.pending or 0) > 0 and b.lastSentCF then return b.lastSentCF end
+	return b.serverCF or b.targetCF
+end
+
+local function canQueue(b)
 	if not (b and b.part and b.part.Parent and b.targetCF) then return false end
-	local refCF = (b.sendSeq > b.ackSeq and b.pendingCF) or b.serverCF
-	return cfDiffExceeds(b.targetCF, refCF, CONFIG.POS_EPS, CONFIG.ROT_EPS_DEG)
+	if (b.pending or 0) >= CONFIG.PENDING_DEPTH then return false end
+	return cfDiffExceeds(b.targetCF, syncRefCF(b), CONFIG.POS_EPS, CONFIG.ROT_EPS_DEG)
+end
+
+local function syncScore(b)
+	local ref = syncRefCF(b)
+	return (b.targetCF.Position - ref.Position).Magnitude
+end
+
+local function releaseLane(lane)
+	lane.token += 1 -- invalidate the in-flight callback
+	for _, e in ipairs(lane.blocks) do
+		e.block.pending = math.max(0, (e.block.pending or 1) - 1)
+	end
+	lane.blocks, lane.busy = {}, false
 end
 
 local function dispatchF3X(now)
 	if not STATE then return end
-	if STATE.inFlight > 0 and (now - STATE.inFlightSince) > 2.0 then STATE.inFlight = 0 end
-	local effInterval = (STATE.avgRTT > 0.18) and math.max(CONFIG.SEND_INTERVAL, 0.085) or CONFIG.SEND_INTERVAL
-	if (now - STATE.lastSendAt) < effInterval or STATE.inFlight >= CONFIG.MAX_IN_FLIGHT then return end
+	local lanes = ensureSyncLanes()
+
+	for _, lane in ipairs(lanes) do
+		if lane.busy and (now - lane.sentAt) > math.max(0.6, lane.rtt * 3) then
+			releaseLane(lane)
+		end
+	end
 
 	local ep = Core.getEndpoint()
 	if not ep then return end
 	STATE.ep = ep
 
-	local payload, sent = {}, {}
-	local function collectOne(b)
-		if isDirty(b) then
-			STATE.seqCounter += 1
-			b.sendSeq = STATE.seqCounter
-			b.pendingCF = b.targetCF
-			payload[#payload + 1] = { Part = b.part, CFrame = b.targetCF }
-			sent[#sent + 1] = { block = b, cf = b.targetCF, seq = b.sendSeq }
-		end
+	local cand = {}
+	local function consider(b)
+		if canQueue(b) then cand[#cand + 1] = b end
 	end
 
-	for _, b in ipairs(STATE.modelEntries) do collectOne(b) end
-	for _, b in ipairs(STATE.proxyAccessories) do collectOne(b) end
-	for _, fx in ipairs({ STATE.coinPart, STATE.flashPart, STATE.impactPart, STATE.ringPart }) do
-		if fx then collectOne(fx) end
-	end
-	if #payload == 0 then return end
-
-	STATE.lastSendAt = now
-	STATE.inFlight += 1
-	STATE.inFlightSince = now
-	local sAt = now
-
-	task.spawn(function()
-		local ok, res = pcall(function() return ep:InvokeServer("SyncMove", payload) end)
-		if not STATE then return end
-		STATE.inFlight = math.max(0, STATE.inFlight - 1)
-		local rtt = os.clock() - sAt
-		STATE.avgRTT = (STATE.avgRTT == 0) and rtt or (STATE.avgRTT * 0.8 + rtt * 0.2)
-		if ok and res ~= false then
-			for _, e in ipairs(sent) do
-				if e.seq > e.block.ackSeq then
-					e.block.ackSeq, e.block.serverCF = e.seq, e.cf
+	-- Rigid buckets: one Model pivot entry covers a whole segment when the
+	-- bucket still moves rigidly and no part-level correction is in flight.
+	if CONFIG.ENABLE_MODEL_SYNC and STATE.segments then
+		for _, seg in ipairs(STATE.segments) do
+			local block, rep = seg.block, seg.rep
+			local usable = rep and rep.part and rep.part.Parent and rep.targetCF and seg.model.Parent
+			seg.fallback = true
+			if usable then
+				local pivotNow = rep.targetCF * seg.relInv[rep]
+				local rigid, maxErr, anyPartPending = true, 0, false
+				for e, rel in pairs(seg.rel) do
+					if e.part and e.part.Parent and e.targetCF then
+						local expected = pivotNow * rel
+						if (e.targetCF.Position - expected.Position).Magnitude > 0.05
+							or e.targetCF.LookVector:Dot(expected.LookVector) < 0.999 then
+							rigid = false
+							break
+						end
+						if (e.pending or 0) > 0 then anyPartPending = true end
+						local ref = e.serverCF or e.targetCF
+						local err = (e.targetCF.Position - ref.Position).Magnitude
+						if err > maxErr then maxErr = err end
+					end
+				end
+				if rigid then
+					block.targetCF = pivotNow
+					if not anyPartPending and (block.pending or 0) < CONFIG.PENDING_DEPTH and maxErr >= CONFIG.POS_EPS then
+						cand[#cand + 1] = block
+					end
+					seg.fallback = false
+				else
+					seg.fallback = ((block.pending or 0) == 0)
 				end
 			end
 		end
-	end)
+	end
+
+	for _, b in ipairs(STATE.modelEntries) do
+		local seg = STATE.segOf and STATE.segOf[b]
+		if not seg or seg.fallback then consider(b) end
+	end
+	for _, b in ipairs(STATE.proxyAccessories) do consider(b) end
+	for _, fx in ipairs({ STATE.coinPart, STATE.flashPart, STATE.impactPart, STATE.ringPart }) do
+		if fx then consider(fx) end
+	end
+	table.sort(cand, function(a, b) return syncScore(a) > syncScore(b) end)
+
+	local idx, taken = 1, {}
+	for _, lane in ipairs(lanes) do
+		if not lane.busy and (now - lane.lastSend) >= CONFIG.SEND_INTERVAL then
+			local payload, sent = {}, {}
+			while idx <= #cand and #payload < CONFIG.PAYLOAD_CAP do
+				local b = cand[idx]
+				idx += 1
+				if not taken[b] and canQueue(b) then
+					taken[b] = true
+					b.sendSeq += 1
+					b.pending = (b.pending or 0) + 1
+					b.lastSentCF = b.targetCF
+					if b.isModel then
+						payload[#payload + 1] = { Model = b.seg.model, Pivot = b.targetCF }
+					else
+						payload[#payload + 1] = { Part = b.part, CFrame = b.targetCF }
+					end
+					sent[#sent + 1] = { block = b, cf = b.targetCF, seq = b.sendSeq, isModel = b.isModel }
+				end
+			end
+
+			if #payload > 0 then
+				lane.busy, lane.sentAt, lane.lastSend, lane.blocks = true, now, now, sent
+				lane.token += 1
+				local myToken = lane.token
+				task.spawn(function()
+					local ok, res = pcall(function() return ep:InvokeServer("SyncMove", payload) end)
+					if lane.token ~= myToken then return end
+					local rtt = os.clock() - now
+					lane.rtt = (lane.rtt == 0) and rtt or (lane.rtt * 0.8 + rtt * 0.2)
+					for _, e in ipairs(sent) do
+						local b = e.block
+						b.pending = math.max(0, (b.pending or 1) - 1)
+						if ok and res ~= false and e.seq > b.ackSeq then
+							b.ackSeq = e.seq
+							if b.isModel then
+								for entry, rel in pairs(b.seg.rel) do
+									entry.serverCF = e.cf * rel
+								end
+							else
+								b.serverCF = e.cf
+							end
+						end
+					end
+					lane.blocks, lane.busy = {}, false
+				end)
+			end
+		end
+	end
 end
 
 -- ============================================================================
@@ -2385,6 +2490,19 @@ local function cleanupRigParts(ep)
 			for _, ch in ipairs(chunked(toDel, 40)) do invokeWithTimeout(ep, 1.5, "Remove", ch) end
 		end
 	end
+
+	local segModels = {}
+	for _, seg in ipairs(STATE.segments or {}) do
+		if seg.model and seg.model.Parent then segModels[#segModels + 1] = seg.model end
+	end
+	agUnprotect(segModels)
+	if ep and ep.Parent and #segModels > 0 then
+		tasks[#tasks + 1] = function()
+			for _, ch in ipairs(chunked(segModels, 20)) do invokeWithTimeout(ep, 1.5, "Remove", ch) end
+		end
+	end
+	STATE.segments = {}
+	STATE.segOf = {}
 
 	local remaining = {}
 	if not (ep and ep.Parent) then
@@ -2717,6 +2835,57 @@ setupRig = function()
 			end
 		end
 
+		-- Group each rigid bucket into a Model: SyncMove's Model path only sets
+		-- Model.WorldPivot, while its per-part path re-anchors, breaks/rebuilds
+		-- joints and re-checks permissions for every part on every call.
+		STATE.segments = {}
+		STATE.segOf = {}
+		if CONFIG.ENABLE_MODEL_SYNC then
+			for _, list in pairs(STATE.buckets) do
+				local parts, entries = {}, {}
+				for _, e in ipairs(list) do
+					if e.part and e.part.Parent then
+						parts[#parts + 1] = e.part
+						entries[#entries + 1] = e
+					end
+				end
+				if #parts >= 2 then
+					local okGroup, model = f3x(ep, "CreateGroup", "Model", workspace, parts)
+					if okGroup and typeof(model) == "Instance" and model:IsA("Model") then
+						agProtect(model)
+						-- Wait for the reparent to replicate so GetPivot matches the server's pivot
+						local t0 = os.clock()
+						while os.clock() - t0 < 1.0 do
+							local n = 0
+							for _, p in ipairs(parts) do
+								if p.Parent == model then n += 1 end
+							end
+							if n >= #parts then break end
+							task.wait(0.03)
+						end
+						local restPivot = model:GetPivot()
+						local seg = {
+							model = model,
+							entries = entries,
+							rep = entries[1],
+							rel = {},
+							relInv = {},
+							fallback = false,
+							block = { isModel = true, part = model, pending = 0, sendSeq = 0, ackSeq = 0 },
+						}
+						seg.block.seg = seg
+						for _, e in ipairs(entries) do
+							local rel = restPivot:ToObjectSpace(e.targetCF)
+							seg.rel[e] = rel
+							seg.relInv[e] = rel:Inverse()
+							STATE.segOf[e] = seg
+						end
+						STATE.segments[#STATE.segments + 1] = seg
+					end
+				end
+			end
+		end
+
 		if #fixAnchors > 0 or #fixCols > 0 then
 			runParallelBatched({
 				function() if #fixAnchors > 0 then f3x(ep, "SyncAnchor", fixAnchors) end end,
@@ -2842,7 +3011,7 @@ function Core.start(charDef)
 		antiGravAtt = nil,
 		antiGravForce = nil,
 
-		modelEntries = {}, buckets = {}, proxyAccessories = {}, proxyParts = {},
+		modelEntries = {}, buckets = {}, segments = {}, segOf = {}, proxyAccessories = {}, proxyParts = {},
 		noColConstraints = {}, hiddenRealParts = {}, hiddenRealDecals = {},
 		sfxFolder = nil, soundTemplates = {}, activeSounds = {},
 
