@@ -269,7 +269,7 @@ local DEFAULT_CONFIG = {
 	SEND_INTERVAL = 0.02,   -- per-lane pacing floor
 	PENDING_DEPTH = 4,      -- poses in flight per part (per-part rate ~ PENDING_DEPTH / RTT)
 	PAYLOAD_CAP = 24,       -- max parts per invocation
-	ENABLE_MODEL_SYNC = true, -- move whole rigid buckets via one Model pivot entry
+	ENABLE_MODEL_SYNC = false, -- move whole rigid buckets via one Model pivot entry (experimental)
 	POS_EPS = 0.055,
 	ROT_EPS_DEG = 2.2,
 	SYNC_CHUNK = 120,
@@ -282,10 +282,17 @@ local DEFAULT_CONFIG = {
 	KILL_DEBOUNCE = 0.45,
 	MULTIKILL_WINDOW = 1.25,
 	KNOCKBACK_MODE = "Launch", -- "Launch" (rigid pivot arc) | "Kill" (legacy torso removal)
-	LAUNCH_STEPS = 9,
-	LAUNCH_TIME = 0.32,
+	LAUNCH_METHOD = "Pivot", -- "Pivot" (rigid model teleport) | "Sweep" (physics push)
+	LAUNCH_STEPS = 6,
+	LAUNCH_TIME = 0.24,
 	LAUNCH_UP = 16,
 	LAUNCH_BACK = 22,
+	LAUNCH_CARRY = true, -- anchor victim parts before grouping so their client can't fight the pivot
+	LAUNCH_DEBUG = true, -- print launch diagnostics to the console
+	SWEEP_STEPS = 5,
+	SWEEP_DISTANCE = 14,
+	SWEEP_INTERVAL = 0.03,
+	SWEEP_SIZE = Vector3.new(6, 8, 6),
 	PARRY_KNOCKBACK_POWER = { speed = 68, up = 32, spin = 12.0 },
 	SLAM_KNOCKBACK_POWER = { speed = 42, up = 44, spin = 11.0 },
 	ENABLE_DAMAGE_FLASH = true,
@@ -2020,6 +2027,12 @@ local function removeNewJoints(char, before, ep)
 	end
 end
 
+local function launchLog(...)
+	if CONFIG.LAUNCH_DEBUG then
+		print("[SmileOS][Launch]", ...)
+	end
+end
+
 local function launchTarget(targetChar, dir)
 	local ep = Core.getEndpoint()
 	if not ep then return false end
@@ -2030,31 +2043,95 @@ local function launchTarget(targetChar, dir)
 			parts[#parts + 1] = child
 		end
 	end
-	if #parts < 6 then return false end
+	if #parts < 6 then
+		launchLog("abort: too few parts", #parts)
+		return false
+	end
+
+	local hum = targetChar:FindFirstChildOfClass("Humanoid")
+	local origAnchored = {}
+	for _, p in ipairs(parts) do
+		origAnchored[p] = p.Anchored
+	end
+
+	local restoreAnchors = function()
+		local items = {}
+		for _, p in ipairs(parts) do
+			if p and p.Parent then
+				items[#items + 1] = { Part = p, Anchored = origAnchored[p] == true }
+			end
+		end
+		if #items > 0 then
+			pcall(f3x, ep, "SyncAnchor", items)
+			launchLog("anchors restored:", #items)
+		end
+	end
+
+	-- Freeze first: the victim's client can't fight the pivot, and MakeJoints
+	-- inside CreateGroup becomes a no-op while parts are anchored.
+	if CONFIG.LAUNCH_CARRY then
+		local anchorItems = {}
+		for _, p in ipairs(parts) do
+			if p.Parent and not p.Anchored then
+				anchorItems[#anchorItems + 1] = { Part = p, Anchored = true }
+			end
+		end
+		if #anchorItems > 0 then
+			pcall(f3x, ep, "SyncAnchor", anchorItems)
+			launchLog("anchored:", #anchorItems)
+		end
+		task.wait(0.05)
+	end
 
 	local jointsBefore = snapshotJoints(targetChar)
 	local okGroup, model = f3x(ep, "CreateGroup", "Model", targetChar, parts)
 	if not (okGroup and typeof(model) == "Instance" and model:IsA("Model")) then
+		launchLog("abort: CreateGroup failed ->", tostring(model))
+		restoreAnchors()
 		return false
 	end
 	model.Name = "UK_LaunchModel"
 
 	-- Wait for the reparent to replicate so the pivot math matches the server's
-	local t0 = os.clock()
+	local t0, replicated = os.clock(), 0
 	while os.clock() - t0 < 0.6 do
-		local n = 0
+		replicated = 0
 		for _, p in ipairs(parts) do
-			if p.Parent == model then n += 1 end
+			if p.Parent == model then replicated += 1 end
 		end
-		if n >= #parts then break end
+		if replicated >= #parts then break end
 		task.wait(0.02)
+	end
+	launchLog("grouped", replicated .. "/" .. #parts, "| hum:", hum and hum.Health or "?")
+
+	local function finishLaunch()
+		if model.Parent then
+			local okUn = f3x(ep, "Ungroup", { model })
+			launchLog("ungroup:", tostring(okUn))
+			if not okUn then
+				pcall(f3x, ep, "SetParent", parts, targetChar)
+			end
+		else
+			launchLog("model gone before ungroup")
+		end
+		restoreAnchors()
+		task.wait(0.05)
+		removeNewJoints(targetChar, jointsBefore, ep)
+	end
+
+	if hum and hum.Health <= 0 then
+		launchLog("victim died during grouping - restoring")
+		finishLaunch()
+		return false
 	end
 
 	local startPivot = model:GetPivot()
+	local probePart = parts[1]
+	local probeCF = probePart and probePart.CFrame
 	local flat = V(dir.X, 0, dir.Z)
 	flat = (flat.Magnitude > 0.01) and flat.Unit or V(0, 0, -1)
 
-	local steps = math.max(4, CONFIG.LAUNCH_STEPS)
+	local steps = math.max(1, CONFIG.LAUNCH_STEPS)
 	local stepTime = CONFIG.LAUNCH_TIME / steps
 	local pending = 0
 
@@ -2067,7 +2144,8 @@ local function launchTarget(targetChar, dir)
 			local pivot = startPivot + flat * (CONFIG.LAUNCH_BACK * ease) + V(0, up, 0)
 			pending += 1
 			task.spawn(function()
-				f3x(ep, "SyncMove", { { Model = model, Pivot = pivot } })
+				local ok = f3x(ep, "SyncMove", { { Model = model, Pivot = pivot } })
+				if not ok then launchLog("step", i, "invoke failed") end
 				pending -= 1
 			end)
 			task.wait(stepTime)
@@ -2079,15 +2157,58 @@ local function launchTarget(targetChar, dir)
 		end
 	end)
 
-	if model.Parent then
-		local okUn = f3x(ep, "Ungroup", { model })
-		if not okUn then
-			pcall(f3x, ep, "SetParent", parts, targetChar)
-		end
-		task.wait(0.05)
-		removeNewJoints(targetChar, jointsBefore, ep)
+	if probePart and probeCF and probePart.Parent then
+		launchLog("probe moved:", string.format("%.2f", (probePart.CFrame.Position - probeCF.Position).Magnitude), "studs")
 	end
+
+	finishLaunch()
+	launchLog("done", tostring(okArc), "| hum:", hum and hum.Health or "?")
 	return okArc
+end
+
+-- Physics knockback: sweep an invisible anchored collider through the victim.
+-- Their own client resolves the collision into real velocity, so nothing is
+-- reparented and no joints are touched.
+local function sweepTarget(targetChar, dir)
+	local ep = Core.getEndpoint()
+	if not ep then return false end
+	local hrp = targetChar:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		launchLog("sweep abort: no HumanoidRootPart")
+		return false
+	end
+
+	local flat = V(dir.X, 0, dir.Z)
+	flat = (flat.Magnitude > 0.01) and flat.Unit or V(0, 0, -1)
+
+	local startCF = CFrame.new(hrp.Position - flat * 9 + V(0, 1.5, 0))
+	local okCreate, ram = f3x(ep, "CreatePart", "Normal", startCF, workspace)
+	if not (okCreate and typeof(ram) == "Instance" and ram:IsA("BasePart")) then
+		launchLog("sweep abort: CreatePart failed", tostring(ram))
+		return false
+	end
+	agProtect(ram)
+
+	f3x(ep, "SyncResize", { { Part = ram, Size = CONFIG.SWEEP_SIZE, CFrame = startCF } })
+	f3x(ep, "SyncMaterial", { { Part = ram, Material = Enum.Material.SmoothPlastic, Transparency = 1, Reflectance = 0 } })
+	f3x(ep, "SyncCollision", { { Part = ram, CanCollide = true } })
+	launchLog("sweep ram created")
+
+	task.spawn(function()
+		local steps = math.max(3, CONFIG.SWEEP_STEPS)
+		for i = 1, steps do
+			if not ram.Parent then break end
+			local cf = CFrame.new(startCF.Position + flat * (CONFIG.SWEEP_DISTANCE * i / steps))
+			f3x(ep, "SyncMove", { { Part = ram, CFrame = cf } })
+			task.wait(CONFIG.SWEEP_INTERVAL)
+		end
+		task.wait(0.2)
+		if ram and ram.Parent then
+			pcall(f3x, ep, "Remove", { ram })
+			launchLog("sweep ram removed")
+		end
+	end)
+	return true
 end
 
 function Core.applyF3XKnockback(targetChar, _dir, _power)
@@ -2148,7 +2269,12 @@ function Core.applyF3XKnockback(targetChar, _dir, _power)
 	else
 		local dir = (typeof(_dir) == "Vector3" and _dir) or (myHRP and (killPos - myHRP.Position)) or V(0, 0, -1)
 		task.spawn(function()
-			local ok = launchTarget(targetChar, dir)
+			local ok
+			if CONFIG.LAUNCH_METHOD == "Pivot" then
+				ok = launchTarget(targetChar, dir)
+			else
+				ok = sweepTarget(targetChar, dir)
+			end
 			if not ok then removeTorso() end
 		end)
 	end
