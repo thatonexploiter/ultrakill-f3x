@@ -281,6 +281,11 @@ local DEFAULT_CONFIG = {
 	ENABLE_TORSO_KILL = true,
 	KILL_DEBOUNCE = 0.45,
 	MULTIKILL_WINDOW = 1.25,
+	KNOCKBACK_MODE = "Launch", -- "Launch" (rigid pivot arc) | "Kill" (legacy torso removal)
+	LAUNCH_STEPS = 9,
+	LAUNCH_TIME = 0.32,
+	LAUNCH_UP = 16,
+	LAUNCH_BACK = 22,
 	PARRY_KNOCKBACK_POWER = { speed = 68, up = 32, spin = 12.0 },
 	SLAM_KNOCKBACK_POWER = { speed = 42, up = 44, spin = 11.0 },
 	ENABLE_DAMAGE_FLASH = true,
@@ -1990,6 +1995,101 @@ local function resolveTargetModel(targetOrPart)
 	return nil
 end
 
+-- Launch knockback: move the whole victim character rigidly through a Model pivot
+-- arc. The Model path only sets WorldPivot server-side, so Motor6Ds are never
+-- broken (unlike the per-part path's BreakJoints/MakeJoints).
+local function snapshotJoints(char)
+	local set = {}
+	for _, d in ipairs(char:GetDescendants()) do
+		if d:IsA("JointInstance") or d:IsA("WeldConstraint") then
+			set[d] = true
+		end
+	end
+	return set
+end
+
+local function removeNewJoints(char, before, ep)
+	local welds = {}
+	for _, d in ipairs(char:GetDescendants()) do
+		if not before[d] and d:IsA("Weld") then
+			welds[#welds + 1] = d
+		end
+	end
+	if #welds > 0 and ep and ep.Parent then
+		pcall(f3x, ep, "RemoveWelds", welds)
+	end
+end
+
+local function launchTarget(targetChar, dir)
+	local ep = Core.getEndpoint()
+	if not ep then return false end
+
+	local parts = {}
+	for _, child in ipairs(targetChar:GetChildren()) do
+		if child:IsA("BasePart") then
+			parts[#parts + 1] = child
+		end
+	end
+	if #parts < 6 then return false end
+
+	local jointsBefore = snapshotJoints(targetChar)
+	local okGroup, model = f3x(ep, "CreateGroup", "Model", targetChar, parts)
+	if not (okGroup and typeof(model) == "Instance" and model:IsA("Model")) then
+		return false
+	end
+	model.Name = "UK_LaunchModel"
+
+	-- Wait for the reparent to replicate so the pivot math matches the server's
+	local t0 = os.clock()
+	while os.clock() - t0 < 0.6 do
+		local n = 0
+		for _, p in ipairs(parts) do
+			if p.Parent == model then n += 1 end
+		end
+		if n >= #parts then break end
+		task.wait(0.02)
+	end
+
+	local startPivot = model:GetPivot()
+	local flat = V(dir.X, 0, dir.Z)
+	flat = (flat.Magnitude > 0.01) and flat.Unit or V(0, 0, -1)
+
+	local steps = math.max(4, CONFIG.LAUNCH_STEPS)
+	local stepTime = CONFIG.LAUNCH_TIME / steps
+	local pending = 0
+
+	local okArc = pcall(function()
+		for i = 1, steps do
+			if not (model.Parent and targetChar.Parent) then break end
+			local a = i / steps
+			local ease = 1 - (1 - a) * (1 - a)
+			local up = CONFIG.LAUNCH_UP * math.sin(math.pi * a)
+			local pivot = startPivot + flat * (CONFIG.LAUNCH_BACK * ease) + V(0, up, 0)
+			pending += 1
+			task.spawn(function()
+				f3x(ep, "SyncMove", { { Model = model, Pivot = pivot } })
+				pending -= 1
+			end)
+			task.wait(stepTime)
+		end
+
+		local t1 = os.clock()
+		while pending > 0 and os.clock() - t1 < 2.0 do
+			task.wait(0.03)
+		end
+	end)
+
+	if model.Parent then
+		local okUn = f3x(ep, "Ungroup", { model })
+		if not okUn then
+			pcall(f3x, ep, "SetParent", parts, targetChar)
+		end
+		task.wait(0.05)
+		removeNewJoints(targetChar, jointsBefore, ep)
+	end
+	return okArc
+end
+
 function Core.applyF3XKnockback(targetChar, _dir, _power)
 	if not (STATE and STATE.alive and CONFIG.ENABLE_TORSO_KILL) then return end
 	targetChar = resolveTargetModel(targetChar)
@@ -2030,16 +2130,28 @@ function Core.applyF3XKnockback(targetChar, _dir, _power)
 	local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
 	local closeKill = myHRP and ((killPos - myHRP.Position).Magnitude <= 26) or false
 
-	task.spawn(function()
-		local ok = f3x(ep, "Remove", torsoParts)
-		if not ok then
-			for _, tp in ipairs(torsoParts) do
-				if tp and tp.Parent then
-					pcall(f3x, ep, "Remove", { tp })
+	local removeTorso = function()
+		task.spawn(function()
+			local ok = f3x(ep, "Remove", torsoParts)
+			if not ok then
+				for _, tp in ipairs(torsoParts) do
+					if tp and tp.Parent then
+						pcall(f3x, ep, "Remove", { tp })
+					end
 				end
 			end
-		end
-	end)
+		end)
+	end
+
+	if CONFIG.KNOCKBACK_MODE == "Kill" then
+		removeTorso()
+	else
+		local dir = (typeof(_dir) == "Vector3" and _dir) or (myHRP and (killPos - myHRP.Position)) or V(0, 0, -1)
+		task.spawn(function()
+			local ok = launchTarget(targetChar, dir)
+			if not ok then removeTorso() end
+		end)
+	end
 
 	if closeKill then
 		spawnFlash(killPos, CONFIG.BLOOD_RED, 1.0, 4.4, 0.22)
