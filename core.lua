@@ -267,8 +267,11 @@ local DEFAULT_CONFIG = {
 	MAX_CREATE_WORKERS = 20,
 	MAX_IN_FLIGHT = 4,      -- concurrent SyncMove invocations (lanes)
 	SEND_INTERVAL = 0.02,   -- per-lane pacing floor
-	PENDING_DEPTH = 4,      -- poses in flight per part (per-part rate ~ PENDING_DEPTH / RTT)
+	PENDING_DEPTH = 4,      -- base poses in flight per part
 	PAYLOAD_CAP = 24,       -- max parts per invocation
+	SYNC_ADAPTIVE = true,   -- auto-tune pending depth and lanes from measured RTT
+	SYNC_TARGET_RATE = 30,  -- desired poses per second per moving part
+	SYNC_MAX_DEPTH = 6,     -- hard cap for the adaptive pending depth
 	ENABLE_MODEL_SYNC = false, -- move whole rigid buckets via one Model pivot entry (experimental)
 	POS_EPS = 0.055,
 	ROT_EPS_DEG = 2.2,
@@ -281,7 +284,7 @@ local DEFAULT_CONFIG = {
 	ENABLE_TORSO_KILL = true,
 	KILL_DEBOUNCE = 0.45,
 	MULTIKILL_WINDOW = 1.25,
-	KNOCKBACK_MODE = "Launch", -- "Launch" (rigid pivot arc) | "Kill" (legacy torso removal)
+	KNOCKBACK_MODE = "Kill", -- "Kill" (torso removal) | "Launch" (experimental pivot arc, see LAUNCH_METHOD)
 	LAUNCH_METHOD = "Pivot", -- "Pivot" (rigid model teleport) | "Sweep" (physics push)
 	LAUNCH_STEPS = 6,
 	LAUNCH_TIME = 0.24,
@@ -2476,8 +2479,16 @@ local function ensureSyncLanes()
 	if STATE.lanes then return STATE.lanes end
 	STATE.lanes = {}
 	for i = 1, CONFIG.MAX_IN_FLIGHT do
-		STATE.lanes[i] = { busy = false, sentAt = 0, lastSend = 0, rtt = 0, blocks = {}, token = 0 }
+		STATE.lanes[i] = {
+			busy = false,
+			sentAt = 0,
+			lastSend = os.clock() - (i - 1) * CONFIG.SEND_INTERVAL,
+			rtt = 0,
+			blocks = {},
+			token = 0,
+		}
 	end
+	STATE.syncStats = { calls = 0, poses = 0, timeouts = 0, rate = 0, rtt = 0, windowStart = os.clock() }
 	return STATE.lanes
 end
 
@@ -2493,7 +2504,7 @@ end
 
 local function canQueue(b)
 	if not (b and b.part and b.part.Parent and b.targetCF) then return false end
-	if (b.pending or 0) >= CONFIG.PENDING_DEPTH then return false end
+	if (b.pending or 0) >= (STATE.syncDepth or CONFIG.PENDING_DEPTH) then return false end
 	return cfDiffExceeds(b.targetCF, syncRefCF(b), CONFIG.POS_EPS, CONFIG.ROT_EPS_DEG)
 end
 
@@ -2507,6 +2518,9 @@ local function releaseLane(lane)
 	for _, e in ipairs(lane.blocks) do
 		e.block.pending = math.max(0, (e.block.pending or 1) - 1)
 	end
+	if STATE and STATE.syncStats then
+		STATE.syncStats.timeouts += 1
+	end
 	lane.blocks, lane.busy = {}, false
 end
 
@@ -2519,6 +2533,25 @@ local function dispatchF3X(now)
 			releaseLane(lane)
 		end
 	end
+
+	-- Adaptive rate control: per-part rate ~= depth / RTT, so pick the depth
+	-- that keeps the target rate, and only open as many lanes as are useful.
+	local rttSum, rttCount = 0, 0
+	for _, lane in ipairs(lanes) do
+		if lane.rtt > 0 then
+			rttSum += lane.rtt
+			rttCount += 1
+		end
+	end
+	local avgRtt = (rttCount > 0) and (rttSum / rttCount) or 0
+	if CONFIG.SYNC_ADAPTIVE and avgRtt > 0 then
+		STATE.syncDepth = math.clamp(math.ceil(CONFIG.SYNC_TARGET_RATE * avgRtt), 1, CONFIG.SYNC_MAX_DEPTH)
+		STATE.activeLanes = math.clamp(math.ceil(avgRtt / 0.035), 1, CONFIG.MAX_IN_FLIGHT)
+	else
+		STATE.syncDepth = STATE.syncDepth or CONFIG.PENDING_DEPTH
+		STATE.activeLanes = STATE.activeLanes or CONFIG.MAX_IN_FLIGHT
+	end
+	STATE.avgRTT = avgRtt
 
 	local ep = Core.getEndpoint()
 	if not ep then return end
@@ -2577,7 +2610,8 @@ local function dispatchF3X(now)
 	table.sort(cand, function(a, b) return syncScore(a) > syncScore(b) end)
 
 	local idx, taken = 1, {}
-	for _, lane in ipairs(lanes) do
+	for laneIdx = 1, math.min(STATE.activeLanes or #lanes, #lanes) do
+		local lane = lanes[laneIdx]
 		if not lane.busy and (now - lane.lastSend) >= CONFIG.SEND_INTERVAL then
 			local payload, sent = {}, {}
 			while idx <= #cand and #payload < CONFIG.PAYLOAD_CAP do
@@ -2606,6 +2640,17 @@ local function dispatchF3X(now)
 					if lane.token ~= myToken then return end
 					local rtt = os.clock() - now
 					lane.rtt = (lane.rtt == 0) and rtt or (lane.rtt * 0.8 + rtt * 0.2)
+					local st = STATE and STATE.syncStats
+					if st then
+						st.calls += 1
+						st.poses += #sent
+						local elapsed = os.clock() - st.windowStart
+						if elapsed >= 1.0 then
+							st.rate = st.poses / elapsed
+							st.rtt = lane.rtt
+							st.poses, st.calls, st.windowStart = 0, 0, os.clock()
+						end
+					end
 					for _, e in ipairs(sent) do
 						local b = e.block
 						b.pending = math.max(0, (b.pending or 1) - 1)
@@ -2625,6 +2670,20 @@ local function dispatchF3X(now)
 			end
 		end
 	end
+end
+
+function Core.getSyncStats()
+	if not (STATE and STATE.syncStats) then return nil end
+	local s = STATE.syncStats
+	return {
+		rate = s.rate,          -- poses applied per second (acked)
+		rtt = s.rtt,            -- last measured smoothed RTT
+		depth = STATE.syncDepth or CONFIG.PENDING_DEPTH,
+		lanes = STATE.activeLanes or CONFIG.MAX_IN_FLIGHT,
+		calls = s.calls,
+		poses = s.poses,
+		timeouts = s.timeouts,
+	}
 end
 
 -- ============================================================================
