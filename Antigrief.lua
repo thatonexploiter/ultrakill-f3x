@@ -648,9 +648,10 @@ return function(ctx)
 		MaxConcurrentInvokes = 12,
 		MaxConcurrentBatches = 6,
 		WorkerInterval = 0.05,
+		SnapshotChunkSize = 300,
 		TamperSliceSize = 850,
 		TamperInterval = 0.035,
-		MaxDirectPartWatchers = 4000,
+		MaxDirectPartWatchers = 128, -- per-part Changed connections are costly; the tamper sweep covers the rest
 		MaxForeignWatchers = 1500,
 		GiantSizeThreshold = 85,
 		GiantMeshScaleThreshold = 28,
@@ -668,7 +669,7 @@ return function(ctx)
 		MaxLogEntries = 100,
 		AutoCounterThreshold = 10,
 		AutoCounterCooldown = 12,
-		AutoSnapshotOnInit = true,
+		AutoSnapshotOnInit = false, -- a full workspace scan at load causes hitches; snapshot on demand
 		ForeignUKMaxSize = 18,
 		ForeignUKMaxBeamLength = 250,
 		ForeignUKMaxPartsPerPlayer = 260,
@@ -1905,6 +1906,8 @@ return function(ctx)
 	end
 
 	function Engine.takeSnapshot(slotIndex, silent)
+		if agState.snapshotBusy then return 0 end
+		agState.snapshotBusy = true
 		importExistingCoreRigParts()
 		local idx = slotIndex or agState.activeSlot
 		local parts = {}
@@ -1915,7 +1918,21 @@ return function(ctx)
 		local containers = {}
 		local count = 0
 
-		for _, desc in ipairs(workspace:GetDescendants()) do
+		local descendants = workspace:GetDescendants()
+		local totalDesc = #descendants
+		for scanIdx, desc in ipairs(descendants) do
+			-- Yield in chunks so a big map doesn't hitch the client
+			if scanIdx % (AG_CONFIG.SnapshotChunkSize or 300) == 0 then
+				if not agAlive then
+					agState.snapshotBusy = false
+					return 0
+				end
+				if UI.updateStatus then
+					UI.updateStatus(string.format("Scanning map %d/%d...", scanIdx, totalDesc), SMILE.AccentGold)
+				end
+				task.wait()
+			end
+
 			if not isProtectedWorldSystem(desc) and not Runtime.scriptManagedParts[desc] and not isOwnRigPart(desc) and not isOwnCoreCharacterHelper(desc) and not isVerifiedForeignUKPart(desc) then
 				local isChar = isPlayerCharacterDescendant(desc)
 				if not isChar then
@@ -1968,6 +1985,7 @@ return function(ctx)
 		end
 		if UI.updateTelemetry then UI.updateTelemetry() end
 		if UI.refreshSlotButtons then UI.refreshSlotButtons() end
+		agState.snapshotBusy = false
 		return count
 	end
 
