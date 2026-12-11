@@ -137,7 +137,7 @@ return function(Core)
 		end
 		local l = sp.lightObj
 		if l then
-			if brightness then l.Brightness = brightness end
+			if brightness ~= nil then l.Brightness = brightness end
 			if col then l.Color = col end
 		end
 	end
@@ -348,10 +348,10 @@ return function(Core)
 				{ partType = "Normal",   size = V(0.64, 0.32, 0.66) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.78 * S, -0.02 * S) },
 				{ partType = "Normal",   size = V(0.26, 0.42, 0.14) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.44 * S, -0.28 * S) },
 				{ partType = "Cylinder", size = V(0.34, 0.12, 0.12) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon, relCF = C(0, -0.44 * S, -0.32 * S) * angles(0, 0, 90), tag = "knuckleShell" },
-				{ partType = "Cylinder", size = V(0.56, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(-0.14 * S, -0.18 * S, 0.38 * S) * angles(52, 0, 0), tag = "knPiston" },
-				{ partType = "Cylinder", size = V(0.56, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0.14 * S, -0.18 * S, 0.38 * S) * angles(52, 0, 0), tag = "knPiston" },
-				{ partType = "Cylinder", size = V(0.12, 0.12, 0.12) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(-0.14 * S, -0.02 * S, 0.56 * S) * angles(52, 0, 0) },
-				{ partType = "Cylinder", size = V(0.12, 0.12, 0.12) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(0.14 * S, -0.02 * S, 0.56 * S) * angles(52, 0, 0) },
+				{ partType = "Cylinder", size = V(0.56, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(-0.14 * S, -0.18 * S, 0.38 * S) * angles(52, 0, 0) * angles(0, 0, 90), tag = "knPiston" },
+				{ partType = "Cylinder", size = V(0.56, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0.14 * S, -0.18 * S, 0.38 * S) * angles(52, 0, 0) * angles(0, 0, 90), tag = "knPiston" },
+				{ partType = "Cylinder", size = V(0.12, 0.12, 0.12) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(-0.14 * S, -0.02 * S, 0.56 * S) * angles(52, 0, 0) * angles(0, 0, 90) },
+				{ partType = "Cylinder", size = V(0.12, 0.12, 0.12) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(0.14 * S, -0.02 * S, 0.56 * S) * angles(52, 0, 0) * angles(0, 0, 90) },
 				-- grade de ventilacao traseira (solta vapor/brilho apos o soco)
 				{ partType = "Normal",   size = V(0.40, 0.30, 0.05) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.42 * S, 0.34 * S) },
 				{ partType = "Normal",   size = V(0.30, 0.04, 0.06) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon, relCF = C(0, -0.42 * S, 0.37 * S), tag = "knuckleShell" },
@@ -487,26 +487,49 @@ return function(Core)
 	-------------------------------------------------------------------
 	-- TARGETING
 	-------------------------------------------------------------------
-	local function findAimTarget(c, originPos, aimDir, maxRange)
-		local bestPos, bestChar, bestDist = nil, nil, maxRange
-		for _, model in ipairs(Core.getActiveTargetHumanoids(c)) do
-			local tPart = model.Parent:FindFirstChild("Head") or Core.getTargetRoot(model.Parent)
-			if tPart and tPart:IsA("BasePart") then
-				local diff = tPart.Position - originPos
-				local d = diff.Magnitude
-				if d > 1.5 and d < bestDist and diff.Unit:Dot(aimDir) > 0.72 then
-					bestDist, bestPos, bestChar = d, tPart.Position, model.Parent
-				end
-			end
-		end
-		if bestPos then return bestPos, bestChar, nil end
-
+	local function buildWorldRayParams(c)
 		local rp = RaycastParams.new()
 		rp.FilterType = Enum.RaycastFilterType.Exclude
 		local ignore = { c }
 		local st = Core.getState()
 		for _, p in ipairs(st.proxyParts) do if p and p.Parent then ignore[#ignore + 1] = p end end
 		rp.FilterDescendantsInstances = ignore
+		return rp
+	end
+
+	local function resolveAimDir(cam, hrp, origin, maxRange, rp)
+		if not cam then return hrp.CFrame.LookVector end
+		local camPos = cam.CFrame.Position
+		local camDir = cam.CFrame.LookVector
+		local camRes = workspace:Raycast(camPos, camDir * (maxRange + (origin - camPos).Magnitude), rp)
+		local worldPoint = camRes and camRes.Position or (camPos + camDir * (maxRange + 40))
+		local toPoint = worldPoint - origin
+		if toPoint.Magnitude > 0.5 and toPoint.Unit:Dot(camDir) > 0.25 then
+			return toPoint.Unit
+		end
+		return camDir
+	end
+
+	local function findAimTarget(c, originPos, aimDir, maxRange, rp)
+		rp = rp or buildWorldRayParams(c)
+		local bestPos, bestChar, bestDist = nil, nil, maxRange
+		for _, model in ipairs(Core.getActiveTargetHumanoids(c)) do
+			local targetChar = model.Parent
+			local tPart = targetChar and (targetChar:FindFirstChild("Head") or Core.getTargetRoot(targetChar))
+			if tPart and tPart:IsA("BasePart") then
+				local diff = tPart.Position - originPos
+				local d = diff.Magnitude
+				if d > 0.05 and d < bestDist and diff.Unit:Dot(aimDir) > 0.72 then
+					-- garante linha de visao limpa (nao acerta inimigos atras de paredes)
+					local los = workspace:Raycast(originPos, diff, rp)
+					if not los or los.Instance:IsDescendantOf(targetChar) then
+						bestDist, bestPos, bestChar = d, tPart.Position, targetChar
+					end
+				end
+			end
+		end
+		if bestPos then return bestPos, bestChar, nil end
+
 		local res = workspace:Raycast(originPos, aimDir * maxRange, rp)
 		if res then return res.Position, nil, res.Normal end
 		return originPos + aimDir * maxRange, nil, nil
@@ -641,7 +664,7 @@ return function(Core)
 			cu.lastStepT = nil
 			cu.dyn = {}
 			-- estado de combate frenetico
-			cu.lastFire = { piercer = 0, shotgun = 0 }     -- cooldown por arma (permite quick-swap cancel)
+			cu.lastFire = { piercer = -10, shotgun = -10 } -- cooldown por arma (permite quick-swap cancel)
 			cu.piercerCount = 0
 			cu.chargeWindowUntil = 0
 			cu.swapBonusUntil = 0
@@ -769,14 +792,18 @@ return function(Core)
 			cu.lastFire[wpn] = now
 
 			local cam = workspace.CurrentCamera
-			local aimDir = (cam and cam.CFrame.LookVector) or hrp.CFrame.LookVector
-			local origin = hrp.Position + V(0, 0.8 * S, 0) + aimDir * (1.8 * S)
+			local rp = buildWorldRayParams(c)
+			local maxRange = (wpn == "shotgun") and SHOTGUN_RANGE or PIERCER_RANGE
+			local fallbackDir = (cam and cam.CFrame.LookVector) or hrp.CFrame.LookVector
+			local origin = hrp.Position + V(0, 0.8 * S, 0) + fallbackDir * (1.8 * S)
 
 			local gunRoot = cu.lastGunRoot
 			if gunRoot then
 				local muz = (wpn == "shotgun") and SHOTGUN_MUZZLE_LOCAL or PIERCER_MUZZLE_LOCAL
 				origin = (gunRoot * muz).Position
 			end
+
+			local aimDir = resolveAimDir(cam, hrp, origin, maxRange, rp)
 
 			if wpn == "piercer" then
 				cu.piercerCount += 1
@@ -785,7 +812,7 @@ return function(Core)
 				fa.charged = charged
 				cu.chargeWindowUntil = 0
 
-				local targetPos, targetChar, hitNormal = findAimTarget(c, origin, aimDir, PIERCER_RANGE)
+				local targetPos, targetChar, hitNormal = findAimTarget(c, origin, aimDir, PIERCER_RANGE, rp)
 				local toTarget = targetPos - origin
 				local shotDir = (toTarget.Magnitude > 0.1) and toTarget.Unit or aimDir
 				local right = shotDir:Cross(Vector3.yAxis)
@@ -837,14 +864,14 @@ return function(Core)
 					awardContextBonuses(STATE, cu, now, targetChar)
 					if charged then
 						Core.addStyleBonus("CHARGED BEAM", 320, PALETTE.PIERCER_BLUE)
-						Core.applyF3XKnockback(targetChar, targetPos - origin, CHARGED_KB)
+						Core.applyF3XKnockback(targetChar, shotDir, CHARGED_KB)
 					else
 						Core.addStyleBonus("PIERCER BEAM", 210, PALETTE.PIERCER_BLUE)
-						Core.applyF3XKnockback(targetChar, targetPos - origin, PIERCER_KB)
+						Core.applyF3XKnockback(targetChar, shotDir, PIERCER_KB)
 					end
 				end
 			else
-				local targetPos, targetChar = findAimTarget(c, origin, aimDir, SHOTGUN_RANGE)
+				local targetPos, targetChar = findAimTarget(c, origin, aimDir, SHOTGUN_RANGE, rp)
 				local toTarget = targetPos - origin
 				local baseDist = math.min(toTarget.Magnitude, SHOTGUN_RANGE)
 				local shotDir = (toTarget.Magnitude > 0.1) and toTarget.Unit or aimDir
@@ -891,7 +918,7 @@ return function(Core)
 					local hitAny = false
 					if targetChar then
 						awardContextBonuses(STATE, cu, now, targetChar, { pointBlank = pointBlank })
-						Core.applyF3XKnockback(targetChar, targetPos - origin, CORE_BLAST_KB)
+						Core.applyF3XKnockback(targetChar, shotDir, CORE_BLAST_KB)
 						hitAny = true
 					end
 					for _, hit in ipairs(findNearestMeleeTargets(c, targetPos, CORE_BLAST_RADIUS)) do
@@ -913,11 +940,16 @@ return function(Core)
 					if targetChar then
 						awardContextBonuses(STATE, cu, now, targetChar, { pointBlank = pointBlank })
 						Core.addStyleBonus("CORE BUCKSHOT", 240, PALETTE.SHOTGUN_ORANGE)
-						Core.applyF3XKnockback(targetChar, targetPos - origin, SHOTGUN_KB)
+						Core.applyF3XKnockback(targetChar, shotDir, SHOTGUN_KB)
 					else
-						for _, hit in ipairs(findNearestMeleeTargets(c, targetPos, 8.5)) do
+						local splashHits = findNearestMeleeTargets(c, targetPos, 8.5)
+						if #splashHits > 0 then
 							Core.addStyleBonus("CORE SPLASH", 160, PALETTE.SHOTGUN_ORANGE)
-							Core.applyF3XKnockback(hit.char, hit.hrp.Position - origin, SHOTGUN_KB)
+							for _, hit in ipairs(splashHits) do
+								local dir = hit.hrp.Position - origin
+								if dir.Magnitude < 0.1 then dir = shotDir end
+								Core.applyF3XKnockback(hit.char, dir, SHOTGUN_KB)
+							end
 						end
 					end
 				end
@@ -1239,78 +1271,84 @@ return function(Core)
 
 			if ka.active then
 				local el = now - ka.startTime
+				-- triggers garantidos mesmo sob queda de FPS
+				if not ka.hitTriggered and el >= 0.14 then
+					ka.hitTriggered = true
+					local fistWorld = (hrp.CFrame * C(-1.1 * S, 0.5 * S, -2.6 * S)).Position
+					ka.fistPos = fistWorld
+					local hits = findNearestMeleeTargets(c, fistWorld, KNUCKLE_RANGE)
+					if #hits > 0 then
+						ka.directChar = hits[1].char
+						triggerEnrage(cu, now)
+						Core.playSFX("PARRY", 0.78, 1.15)
+						Core.triggerHitstop(0.13, PALETTE.KNUCKLE_BLAST)
+						Core.spawnImpactFlash(fistWorld, PALETTE.KNUCKLE_BLAST, 1.8, 9.0, 0.30)
+						Core.spawnShockwaveRing(fistWorld, hrp.CFrame.LookVector, PALETTE.KNUCKLE_BLAST, 1.4, 12.0, 0.32)
+						Core.addStyleBonus("KNUCKLEBLASTER", 300, PALETTE.KNUCKLE_BLAST)
+						awardContextBonuses(STATE, cu, now, hits[1].char)
+						for i, h in ipairs(hits) do
+							local kbPower = (i == 1) and KNUCKLE_DIRECT_KB or KNUCKLE_AOE_KB
+							local dir = h.hrp.Position - hrp.Position
+							if dir.Magnitude < 0.1 then dir = hrp.CFrame.LookVector end
+							Core.applyF3XKnockback(h.char, dir, kbPower)
+						end
+					else
+						Core.playSFX("PUNCH", 0.75, 1.1, "PARRY")
+						Core.spawnImpactFlash(fistWorld, PALETTE.KNUCKLE_BLAST, 1.2, 6.5, 0.24)
+						Core.spawnShockwaveRing(fistWorld, hrp.CFrame.LookVector, PALETTE.KNUCKLE_BLAST, 1.0, 8.5, 0.26)
+					end
+				end
+
+				if not ka.blastTriggered and el >= 0.36 then
+					ka.blastTriggered = true
+					local bp = ka.fistPos or (hrp.CFrame * C(-1.1 * S, 0.5 * S, -2.6 * S)).Position
+					local fwd = hrp.CFrame.LookVector
+					Core.playSFX("SHATTER", 0.85, 0.65, "COIN_FLIP")
+					Core.spawnImpactFlash(bp, PALETTE.KNUCKLE_BLAST, 2.6, 14.0, 0.34)
+					Core.spawnShockwaveRing(bp, fwd, PALETTE.KNUCKLE_BLAST, 2.2, 22.0, 0.46)
+					Core.spawnShockwaveRing(bp, V(0, 1, 0), PALETTE.YELLOW_NEON, 1.4, 15.0, 0.38)
+					STATE.camShake = math.max(STATE.camShake, 0.62)
+					STATE.fovKick = math.max(STATE.fovKick, 7)
+					local blasted = 0
+					for _, h in ipairs(findNearestMeleeTargets(c, bp, KNUCKLE_BLAST_RADIUS)) do
+						if h.char ~= ka.directChar then
+							local dir = h.hrp.Position - bp
+							if dir.Magnitude < 0.1 then dir = fwd end
+							Core.applyF3XKnockback(h.char, dir, KNUCKLE_AOE_KB)
+							blasted += 1
+						end
+					end
+					if blasted > 0 then
+						Core.addStyleBonus("SHOCKWAVE", 120 + 60 * math.min(blasted, 3), PALETTE.KNUCKLE_BLAST)
+					end
+				end
+
 				if el < 0.11 then
 					local k = easeOutQuad(el / 0.11)
 					lArmRX, lArmRY, lArmRZ = lerp(lArmRX, -46, k), lerp(lArmRY, 28, k), lerp(lArmRZ, -26, k)
 					torsoYawMod -= 26 * k
 				elseif el < 0.30 then
-					local k = easeOutBack((el - 0.11) / 0.14)
+					local k = easeOutBack(clamp((el - 0.11) / 0.19, 0, 1))
 					lArmRX, lArmRY, lArmRZ = lerp(-46, 102, k), lerp(28, -16, k), lerp(-26, 8, k)
 					lElbowRX = lerp(lElbowRX, 6, k)
 					lWristRX = lerp(lWristRX, 14, k)
 					rArmRX = lerp(rArmRX, 14, k)
 					torsoYawMod += 36 * k
 					torsoPitch -= 14 * k
-
-					if not ka.hitTriggered and el >= 0.14 then
-						ka.hitTriggered = true
-						local fistWorld = (hrp.CFrame * C(-1.1 * S, 0.5 * S, -2.6 * S)).Position
-						ka.fistPos = fistWorld
-						local hits = findNearestMeleeTargets(c, fistWorld, KNUCKLE_RANGE)
-						if #hits > 0 then
-							ka.directChar = hits[1].char
-							triggerEnrage(cu, now)
-							Core.playSFX("PARRY", 0.78, 1.15)
-							Core.triggerHitstop(0.13, PALETTE.KNUCKLE_BLAST)
-							Core.spawnImpactFlash(fistWorld, PALETTE.KNUCKLE_BLAST, 1.8, 9.0, 0.30)
-							Core.spawnShockwaveRing(fistWorld, hrp.CFrame.LookVector, PALETTE.KNUCKLE_BLAST, 1.4, 12.0, 0.32)
-							Core.addStyleBonus("KNUCKLEBLASTER", 300, PALETTE.KNUCKLE_BLAST)
-							awardContextBonuses(STATE, cu, now, hits[1].char)
-							for i, h in ipairs(hits) do
-								local kbPower = (i == 1) and KNUCKLE_DIRECT_KB or KNUCKLE_AOE_KB
-								Core.applyF3XKnockback(h.char, h.hrp.Position - hrp.Position, kbPower)
-							end
-						else
-							Core.playSFX("PUNCH", 0.75, 1.1, "PARRY")
-							Core.spawnImpactFlash(fistWorld, PALETTE.KNUCKLE_BLAST, 1.2, 6.5, 0.24)
-							Core.spawnShockwaveRing(fistWorld, hrp.CFrame.LookVector, PALETTE.KNUCKLE_BLAST, 1.0, 8.5, 0.26)
-						end
-					end
 				elseif el < 0.56 then
 					local k = easeOutQuad((el - 0.30) / 0.26)
 					lArmRX, lArmRY, lArmRZ = lerp(102, lArmRX, k), lerp(-16, lArmRY, k), lerp(8, lArmRZ, k)
+					lElbowRX = lerp(6, lElbowRX, k)
+					lWristRX = lerp(14, 0, k)
+					rArmRX = lerp(14, rArmRX, k)
 					torsoYawMod += 36 * (1 - k)
-
-					-- fase de blast: onda secundaria expansiva + AoE
-					if not ka.blastTriggered and el >= 0.36 then
-						ka.blastTriggered = true
-						local bp = ka.fistPos or (hrp.CFrame * C(-1.1 * S, 0.5 * S, -2.6 * S)).Position
-						local fwd = hrp.CFrame.LookVector
-						Core.playSFX("SHATTER", 0.85, 0.65, "COIN_FLIP")
-						Core.spawnImpactFlash(bp, PALETTE.KNUCKLE_BLAST, 2.6, 14.0, 0.34)
-						Core.spawnShockwaveRing(bp, fwd, PALETTE.KNUCKLE_BLAST, 2.2, 22.0, 0.46)
-						Core.spawnShockwaveRing(bp, V(0, 1, 0), PALETTE.YELLOW_NEON, 1.4, 15.0, 0.38)
-						STATE.camShake = math.max(STATE.camShake, 0.62)
-						STATE.fovKick = math.max(STATE.fovKick, 7)
-						local blasted = 0
-						for _, h in ipairs(findNearestMeleeTargets(c, bp, KNUCKLE_BLAST_RADIUS)) do
-							if h.char ~= ka.directChar then
-								local dir = h.hrp.Position - bp
-								if dir.Magnitude < 0.1 then dir = fwd end
-								Core.applyF3XKnockback(h.char, dir, KNUCKLE_AOE_KB)
-								blasted += 1
-							end
-						end
-						if blasted > 0 then
-							Core.addStyleBonus("SHOCKWAVE", 120 + 60 * math.min(blasted, 3), PALETTE.KNUCKLE_BLAST)
-						end
-					end
+					torsoPitch -= 14 * (1 - k)
 				else
 					ka.active = false
 				end
 			end
 
-			-- ===== DISPARO: recuo em duas fases =====
+			-- ===== DISPARO: recuo em duas fases (sem snap de entrada/saida) =====
 			local fa = cu.fireAttack
 			local fpRecoil = 0
 			cu.pump = 0
@@ -1319,12 +1357,14 @@ return function(Core)
 				local isShot = (fa.weapon == "shotgun")
 				local totalDur = isShot and 0.36 or (fa.charged and 0.32 or 0.24)
 				if el < totalDur then
+					local fireBlend = pulseEnv(el, 0.04, totalDur - 0.04)
+					local aimArmRX = 92 + camPitch * 0.65
 					if isShot then
 						local kick = pulseEnv(el, 0.07, 0.20)
 						local rack = (el > 0.12) and math.sin(clamp((el - 0.12) / 0.22, 0, 1) * math.pi) or 0
 						local om = fa.overcharge and 1.3 or 1
-						rArmRX = 92 + camPitch * 0.65 + 46 * kick * om
-						rElbowRX = 16 + 26 * kick * om + 18 * rack
+						rArmRX = lerp(rArmRX, aimArmRX, fireBlend) + 46 * kick * om
+						rElbowRX = lerp(rElbowRX, 16, fireBlend) + 26 * kick * om + 18 * rack
 						rWristRX = 22 * kick * om - 8 * rack
 						torsoPitch += 6 * kick * om
 						cu.pump = rack
@@ -1332,8 +1372,8 @@ return function(Core)
 					else
 						local snap = pulseEnv(el, 0.045, 0.14)
 						local cm = fa.charged and 1.45 or 1
-						rArmRX = 92 + camPitch * 0.65 + 18 * snap * cm
-						rElbowRX = 18 + 10 * snap * cm
+						rArmRX = lerp(rArmRX, aimArmRX, fireBlend) + 18 * snap * cm
+						rElbowRX = lerp(rElbowRX, 18, fireBlend) + 10 * snap * cm
 						rWristRX = 34 * snap * cm
 						fpRecoil = 24 * snap * cm
 					end
@@ -1362,8 +1402,8 @@ return function(Core)
 			local ankleLCF = kneeLCF * C(0, -V2_SHIN_LEN, 0) * angles(lAnkleRX, 0, 0)
 			local ankleRCF = kneeRCF * C(0, -V2_SHIN_LEN, 0) * angles(rAnkleRX, 0, 0)
 
-			-- ventilacao do knuckleblaster apos o impacto
-			if ka.active and not ka.ventTriggered and (now - ka.startTime) >= 0.40 then
+			-- ventilacao do knuckleblaster apos o impacto (inclusive se acabou de finalizar)
+			if ka.lastUsed > 0 and not ka.ventTriggered and (now - ka.startTime) >= 0.40 then
 				ka.ventTriggered = true
 				local ventPos = (elbowLCF * C(0, -0.35 * S, 0.5 * S)).Position
 				Core.spawnFlash(ventPos, EXTRA.HOT_WHITE, 0.5, 2.0, 0.22)
@@ -1395,7 +1435,7 @@ return function(Core)
 					if el < 0.11 then
 						pr = -0.4 * easeOutQuad(el / 0.11)
 					elseif el < 0.30 then
-						pr = lerp(-0.4, 1.0, easeOutBack((el - 0.11) / 0.19))
+						pr = lerp(-0.4, 1.0, easeOutBack(clamp((el - 0.11) / 0.19, 0, 1)))
 					elseif el < 0.56 then
 						pr = lerp(1.0, 0, easeOutQuad((el - 0.30) / 0.26))
 					end
@@ -1564,6 +1604,9 @@ return function(Core)
 					else
 						op.targetCF = PARK_CF
 						op.part.CFrame = PARK_CF
+						if op.tag == "orbShell" then
+							setLight(op, 0, nil)
+						end
 					end
 				end
 			end
