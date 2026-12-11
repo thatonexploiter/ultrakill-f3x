@@ -712,7 +712,7 @@ return function(Core)
 
 	local function getGabrielFootSpecs()
 		return {
-			{ partType = "Normal", tag = "Gab_gold",   size = V(0.36, 0.18, 0.46), color = PALETTE_FIX(), mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.10, -0.02) },
+			{ partType = "Normal", tag = "Gab_gold",   size = V(0.36, 0.18, 0.46), color = PALETTE.GOLD_BRIGHT, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.10, -0.02) },
 			{ partType = "Wedge",  tag = "Gab_armor",  size = V(0.34, 0.20, 0.44), color = PALETTE.ARMOR_SILVER,    mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.18, -0.36) },
 			{ partType = "Wedge",  tag = "Gab_gold",   size = V(0.28, 0.14, 0.34), color = PALETTE.GOLD_BRIGHT,     mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.31, -0.64) },
 			{ partType = "Normal", tag = "Gab_static", size = V(0.36, 0.07, 0.72), color = PALETTE.UNDERSUIT_BLACK, mat = Enum.Material.SmoothPlastic, trans = 0, relCF = C(0, -0.345, -0.22) },
@@ -2069,7 +2069,7 @@ return function(Core)
 						torsoPitch = lerp(torsoPitch, 20, w)
 						lUpperPitch, rUpperPitch = lerp(lUpperPitch, 152, w), lerp(rUpperPitch, 152, w)
 						lUpperRoll, rUpperRoll = lerp(lUpperRoll, -24, w), lerp(rUpperRoll, 24, w)
-						wheelCF = hRO(rhpPositionFix(hrp)) * C(0, 2.55, -0.35) * angles(0, (tEl * 720) % 360, 0)
+						wheelCF = hrp.CFrame * C(0, 2.55, -0.35) * angles(0, (tEl * 720) % 360, 0)
 					end
 
 					if tEl >= 0.22 then
