@@ -1,12 +1,17 @@
--- ULTRAKILL MINOS PRIME MODULE (KING OF LUST // PRIME SOUL — SCULPTED EDITION)
+-- ULTRAKILL MINOS PRIME MODULE (KING OF LUST // PRIME SOUL — REWORKED EDITION)
 -- Carregado dinamicamente pelo loader.lua recebendo Core
+-- Visual Upgrade: Rotating Prime Halo, Living Double-Beat Heart, Shoulder Energy Fins,
+--   Forked Serpent Tongues, 16-Shard Phase II Aura, Capped Crater Debris
+-- Mobile Upgrade: Symmetrical 3x2 + Top-Row Thumb Grid (COMBO, BLITZ, PHASE II, JUDGE, SERPENT, DASH, SLIDE, SPRINT)
 
 return function(Core)
+	local Players = game:GetService("Players")
 	local UserInputService = game:GetService("UserInputService")
 	local SoundService = game:GetService("SoundService")
 	local ContentProvider = game:GetService("ContentProvider")
 	local Workspace = game:GetService("Workspace")
 
+	local plr = Players.LocalPlayer
 	local C, V = Core.C, Core.V
 	local ID_CF, PARK_CF = Core.ID_CF, Core.PARK_CF
 	local clamp, lerp, easeOutQuad, easeOutBack = Core.clamp, Core.lerp, Core.easeOutQuad, Core.easeOutBack
@@ -19,12 +24,13 @@ return function(Core)
 		VEIN_CYAN      = Color3.fromRGB(80, 226, 255),  -- Major glowing arterial trunks & spine
 		VEIN_THIN      = Color3.fromRGB(52, 182, 235),  -- Secondary branching vessels
 		PRIME_CYAN     = Color3.fromRGB(125, 242, 255), -- Shockwave / Phase 2 flame aura cyan
-		AURA_WHITE     = Color3.fromRGB(228, 250, 255), -- Hot core of Prime Soul flames
-		HEART_RED      = Color3.fromRGB(220, 20, 36),   -- Exposed anatomical Prime Heart
+		AURA_WHITE     = Color3.fromRGB(232, 252, 255), -- Hot core of Prime Soul flames
+		HEART_RED      = Color3.fromRGB(224, 20, 36),   -- Exposed anatomical Prime Heart
 		HEART_DARK     = Color3.fromRGB(135, 14, 26),   -- Dark chamber / aorta shadow
-		HEART_CORE     = Color3.fromRGB(255, 108, 122), -- Heart glowing pulse core
+		HEART_CORE     = Color3.fromRGB(255, 118, 134), -- Heart glowing pulse core
 		FACE_VOID      = Color3.fromRGB(4, 4, 7),       -- Deep hollow pitch-black face abyss
 		CROWN_ICE      = Color3.fromRGB(190, 236, 255), -- Jagged architectural crown prisms
+		HALO_ICE       = Color3.fromRGB(164, 238, 255), -- Floating Prime Soul halo segments
 		SNAKE_SHELL    = Color3.fromRGB(232, 246, 255), -- Pale coiled forearm serpents
 		SNAKE_BELLY    = Color3.fromRGB(95, 232, 255),  -- Serpent glowing scales & belly ridge
 		SERPENT_GOLD   = Color3.fromRGB(255, 204, 48),  -- Homing golden Serpent projectile
@@ -47,15 +53,16 @@ return function(Core)
 	-- Combat Tuning
 	local SERPENT_COOLDOWN = 0.92
 	local SERPENT_RANGE = 105
-	local SERPENT_SPEED = 90
+	local SERPENT_SPEED = 92
 	local JUDGEMENT_COOLDOWN = 1.40
 	local JUDGEMENT_RANGE = 82
 	local BLITZ_COOLDOWN = 1.35
 	local BLITZ_RANGE = 52
 	local COMBO_COOLDOWN = 0.20
 	local COMBO_RANGE = 12.5
+	local MAX_DEBRIS_PARTS = 60
 
-	-- M1 Hitstun Pushes (keep target in front of Minos while visibly moving them)
+	-- M1 Hitstun Pushes
 	local JAB_KNOCKBACK       = { speed = 14,  up = 6,   spin = 2.5,  duration = 0.10 }
 	local CROSS_KNOCKBACK     = { speed = 16,  up = 8,   spin = -3.5, duration = 0.10 }
 	local HOOK_KNOCKBACK      = { speed = 20,  up = 14,  spin = 7.0,  duration = 0.12 }
@@ -233,7 +240,7 @@ return function(Core)
 	end
 
 	-------------------------------------------------------------------
-	-- GROUND DEBRIS & CRATER STONE SPAWNER
+	-- GROUND DEBRIS & CRATER STONE SPAWNER (CAPPED FOR MOBILE FPS)
 	-------------------------------------------------------------------
 	local function raycastSurface(origin, dir, excludeList)
 		local params = RaycastParams.new()
@@ -271,6 +278,15 @@ return function(Core)
 		return p
 	end
 
+	local function trimDebrisCap(list)
+		while #list > MAX_DEBRIS_PARTS do
+			local oldest = table.remove(list, 1)
+			if oldest and oldest.part then
+				pcall(function() oldest.part:Destroy() end)
+			end
+		end
+	end
+
 	local function spawnGroundCraterDebris(STATE, c, impactPos, radius, burstCount, includeRing)
 		local folder = getDebrisFolder()
 		local hit = raycastSurface(impactPos + V(0, 4.0, 0), V(0, -14.0, 0), { c, folder })
@@ -284,10 +300,11 @@ return function(Core)
 		local centerPos = V(impactPos.X, groundY, impactPos.Z)
 		local now = os.clock()
 		local list = STATE.custom.debris
+		local isTouch = UserInputService.TouchEnabled
 
 		-- Ring of tilted crater stones jutting out from the ground
 		if includeRing then
-			local ringCount = 10
+			local ringCount = isTouch and 7 or 10
 			for i = 1, ringCount do
 				local ang = (i / ringCount) * math.pi * 2 + (math.random() - 0.5) * 0.25
 				local r = radius * (0.85 + math.random() * 0.28)
@@ -297,7 +314,7 @@ return function(Core)
 				local useGlow = (i % 3 == 0)
 				local col = useGlow and PALETTE.PRIME_CYAN or groundColor:Lerp(PALETTE.STONE_FALLBACK, 0.25)
 				local mat = useGlow and Enum.Material.Neon or groundMat
-				local part = makeDebrisPart(folder, sz, col, mat, useGlow and 0.22 or 0, (i % 2 == 0))
+				local part = makeDebrisPart(folder, sz, col, mat, useGlow and 0.20 or 0, (i % 2 == 0))
 				local cf = C(stonePos, stonePos - outDir) * angles(-26 - math.random() * 18, (math.random() - 0.5) * 20, (math.random() - 0.5) * 24)
 				part.CFrame = cf
 
@@ -305,15 +322,16 @@ return function(Core)
 					part = part,
 					isStatic = true,
 					birth = now,
-					life = 1.65 + math.random() * 0.45,
-					baseTrans = useGlow and 0.22 or 0,
+					life = 1.60 + math.random() * 0.45,
+					baseTrans = useGlow and 0.20 or 0,
 					baseCF = cf,
 				}
 			end
 		end
 
 		-- Airborne ballistic rock shards & Prime energy chunks
-		for i = 1, burstCount do
+		local actualBurst = isTouch and math.max(4, math.floor(burstCount * 0.7)) or burstCount
+		for i = 1, actualBurst do
 			local ang = math.random() * math.pi * 2
 			local horizSpeed = 14 + math.random() * 24
 			local upSpeed = 22 + math.random() * 24
@@ -340,13 +358,15 @@ return function(Core)
 				baseTrans = isEnergy and 0.12 or 0,
 			}
 		end
+
+		trimDebrisCap(list)
 	end
 
 	-------------------------------------------------------------------
 	-- SCULPTED MINOS PRIME BLUEPRINTS
 	-------------------------------------------------------------------
 	local function getMinosHeadSpecs()
-		local specs = {
+		return {
 			-- Sculpted Neck Column + Tendons + Pulsing Carotid Arteries
 			{ partType = "Cylinder", size = V(0.50, 0.34, 0.34), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.34, relCF = C(0, -0.44, 0.06) * angles(0, 0, 90) },
 			{ partType = "Cylinder", size = V(0.48, 0.16, 0.16), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.10, relCF = C(0, -0.44, 0.12) * angles(0, 0, 90) },
@@ -373,27 +393,70 @@ return function(Core)
 			{ partType = "Wedge",    size = V(0.56, 0.16, 0.22), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.26, relCF = C(0, -0.29, -0.33) * angles(180, 0, 0) },
 			{ partType = "Ball",     size = V(0.28, 0.34, 0.28), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.08, relCF = C(0, 0.08, 0.24), light = true },
 
-			-- 2-Tier Architectural Crown Collar + 13 Uneven Fortress Prisms + Inner Energy Seams
+			-- 2-Tier Architectural Crown Collar + Glowing Inner Rim + 13 Fortress Prisms
 			{ partType = "Normal",   size = V(0.90, 0.14, 0.88), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0, 0.47, 0.04) },
+			{ partType = "Normal",   size = V(0.84, 0.05, 0.82), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.18, relCF = C(0, 0.51, 0.04) },
 			{ partType = "Normal",   size = V(0.80, 0.11, 0.78), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(0, 0.54, 0.04) },
-			{ partType = "Normal",   size = V(0.16, 0.88, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.00, 0.94, -0.34) * angles(-6, 0, 0) },
-			{ partType = "Normal",   size = V(0.14, 0.62, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.18, 0.82, -0.33) * angles(-5, 8, 3) },
-			{ partType = "Normal",   size = V(0.14, 0.68, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.18, 0.85, -0.33) * angles(-5, -8, -3) },
-			{ partType = "Normal",   size = V(0.17, 1.06, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(-0.34, 1.02, -0.24) * angles(-4, 20, 6) },
-			{ partType = "Normal",   size = V(0.17, 0.98, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.34, 0.98, -0.24) * angles(-4, -20, -6) },
-			{ partType = "Normal",   size = V(0.16, 0.72, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.38, 0.86, 0.04) * angles(0, 0, 7) },
-			{ partType = "Normal",   size = V(0.16, 0.78, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.38, 0.89, 0.04) * angles(0, 0, -7) },
-			{ partType = "Normal",   size = V(0.16, 0.86, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.35, 0.94, 0.26) * angles(6, -14, 6) },
-			{ partType = "Normal",   size = V(0.16, 0.92, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.35, 0.97, 0.26) * angles(6, 14, -6) },
-			{ partType = "Normal",   size = V(0.19, 1.14, 0.19), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(-0.18, 1.06, 0.36) * angles(8, 0, 3) },
-			{ partType = "Normal",   size = V(0.19, 0.98, 0.19), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.18, 0.98, 0.36) * angles(8, 0, -3) },
-			{ partType = "Normal",   size = V(0.15, 0.74, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.00, 0.86, 0.38) * angles(9, 0, 0) },
-			{ partType = "Normal",   size = V(0.05, 0.64, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(0.00, 0.90, -0.34) * angles(-6, 0, 0) },
-			{ partType = "Normal",   size = V(0.05, 0.78, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(-0.34, 0.96, -0.24) * angles(-4, 20, 6) },
-			{ partType = "Normal",   size = V(0.05, 0.74, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(0.34, 0.94, -0.24) * angles(-4, -20, -6) },
-			{ partType = "Normal",   size = V(0.06, 0.84, 0.06), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.16, relCF = C(-0.18, 1.00, 0.36) * angles(8, 0, 3) },
+			{ partType = "Normal",   size = V(0.16, 0.92, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.00, 0.96, -0.34) * angles(-6, 0, 0) },
+			{ partType = "Normal",   size = V(0.14, 0.64, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.18, 0.83, -0.33) * angles(-5, 8, 3) },
+			{ partType = "Normal",   size = V(0.14, 0.70, 0.16), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.18, 0.86, -0.33) * angles(-5, -8, -3) },
+			{ partType = "Normal",   size = V(0.17, 1.10, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(-0.34, 1.04, -0.24) * angles(-4, 20, 6) },
+			{ partType = "Normal",   size = V(0.17, 1.02, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.34, 1.00, -0.24) * angles(-4, -20, -6) },
+			{ partType = "Normal",   size = V(0.16, 0.74, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.38, 0.87, 0.04) * angles(0, 0, 7) },
+			{ partType = "Normal",   size = V(0.16, 0.80, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.38, 0.90, 0.04) * angles(0, 0, -7) },
+			{ partType = "Normal",   size = V(0.16, 0.88, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(-0.35, 0.95, 0.26) * angles(6, -14, 6) },
+			{ partType = "Normal",   size = V(0.16, 0.94, 0.18), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.35, 0.98, 0.26) * angles(6, 14, -6) },
+			{ partType = "Normal",   size = V(0.19, 1.18, 0.19), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(-0.18, 1.08, 0.36) * angles(8, 0, 3) },
+			{ partType = "Normal",   size = V(0.19, 1.02, 0.19), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.20, relCF = C(0.18, 1.00, 0.36) * angles(8, 0, -3) },
+			{ partType = "Normal",   size = V(0.15, 0.76, 0.17), color = PALETTE.CROWN_ICE,   mat = Enum.Material.Glass,         trans = 0.22, relCF = C(0.00, 0.87, 0.38) * angles(9, 0, 0) },
+			-- Alternating Neon Energy Seams inside the Crown Spires
+			{ partType = "Normal",   size = V(0.05, 0.74, 0.05), color = PALETTE.AURA_WHITE,  mat = Enum.Material.Neon,          trans = 0.10, relCF = C(0.00, 0.94, -0.34) * angles(-6, 0, 0) },
+			{ partType = "Normal",   size = V(0.05, 0.86, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.14, relCF = C(-0.34, 1.00, -0.24) * angles(-4, 20, 6) },
+			{ partType = "Normal",   size = V(0.05, 0.80, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.14, relCF = C(0.34, 0.96, -0.24) * angles(-4, -20, -6) },
+			{ partType = "Normal",   size = V(0.06, 0.94, 0.06), color = PALETTE.AURA_WHITE,  mat = Enum.Material.Neon,          trans = 0.10, relCF = C(-0.18, 1.04, 0.36) * angles(8, 0, 3) },
+			{ partType = "Normal",   size = V(0.05, 0.76, 0.05), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.14, relCF = C(0.18, 0.96, 0.36) * angles(8, 0, -3) },
 		}
+	end
+
+	-- Rotating Crystalline Prime Soul Halo behind/above the crown
+	local function getMinosHaloSpecs()
+		local specs = {}
+		local segs = 8
+		for i = 1, segs do
+			local isCard = (i % 2 == 1)
+			specs[#specs + 1] = {
+				key = "halo" .. i,
+				partType = isCard and "Wedge" or "Normal",
+				size = isCard and V(0.09, 0.24, 0.48) or V(0.08, 0.09, 0.56),
+				color = isCard and PALETTE.AURA_WHITE or PALETTE.HALO_ICE,
+				mat = Enum.Material.Neon,
+				trans = isCard and 0.08 or 0.20,
+				relCF = ID_CF,
+			}
+		end
 		return specs
+	end
+
+	-- Floating Prime Soul Shoulder Energy Fins
+	local function getMinosCrestSpecs()
+		return {
+			{ key = "crestL1", partType = "Wedge", size = V(0.10, 0.95, 0.34), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon,  trans = 0.18, relCF = ID_CF },
+			{ key = "crestL2", partType = "Wedge", size = V(0.08, 0.62, 0.26), color = PALETTE.AURA_WHITE, mat = Enum.Material.Neon,  trans = 0.14, relCF = ID_CF },
+			{ key = "crestR1", partType = "Wedge", size = V(0.10, 0.95, 0.34), color = PALETTE.PRIME_CYAN, mat = Enum.Material.Neon,  trans = 0.18, relCF = ID_CF },
+			{ key = "crestR2", partType = "Wedge", size = V(0.08, 0.62, 0.26), color = PALETTE.AURA_WHITE, mat = Enum.Material.Neon,  trans = 0.14, relCF = ID_CF },
+		}
+	end
+
+	-- Animated Anatomical Exposed Prime Heart (separate bucket for real lub-dub pulse)
+	local function getMinosHeartSpecs()
+		return {
+			{ key = "heartShell", partType = "Ball",     size = V(0.48, 0.60, 0.44), color = PALETTE.HEART_RED,  mat = Enum.Material.Neon,          trans = 0.02, relCF = C(-0.18, 0.12, -0.06) * angles(8, 0, -14), light = true },
+			{ key = "heartCore",  partType = "Ball",     size = V(0.30, 0.40, 0.28), color = PALETTE.HEART_CORE, mat = Enum.Material.Neon,          trans = 0.00, relCF = C(-0.20, 0.10, -0.10) * angles(8, 0, -14) },
+			{ key = "heartAura",  partType = "Ball",     size = V(0.60, 0.72, 0.54), color = PALETTE.HEART_RED,  mat = Enum.Material.Neon,          trans = 0.72, relCF = C(-0.18, 0.12, -0.06) * angles(8, 0, -14) },
+			{ key = "heartAorta", partType = "Ball",     size = V(0.32, 0.36, 0.30), color = PALETTE.HEART_DARK, mat = Enum.Material.SmoothPlastic, trans = 0.04, relCF = C(0.02, 0.22, -0.04) },
+			{ key = "heartAorta", partType = "Cylinder", size = V(0.30, 0.14, 0.14), color = PALETTE.HEART_RED,  mat = Enum.Material.Neon,          trans = 0.02, relCF = C(-0.08, 0.40, -0.04) * angles(0, 0, 68) },
+			{ key = "heartAorta", partType = "Cylinder", size = V(0.22, 0.11, 0.11), color = PALETTE.HEART_DARK, mat = Enum.Material.SmoothPlastic, trans = 0.02, relCF = C(0.06, 0.38, -0.02) * angles(0, 0, 112) },
+		}
 	end
 
 	local function getMinosChestSpecs()
@@ -421,13 +484,6 @@ return function(Core)
 			{ partType = "Ball",     size = V(0.64, 0.64, 0.64), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.32, relCF = C(1.02, 0.24, 0.02) },
 			{ partType = "Ball",     size = V(0.48, 0.54, 0.50), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(-1.04, 0.22, 0.00) },
 			{ partType = "Ball",     size = V(0.48, 0.54, 0.50), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.24, relCF = C(1.04, 0.22, 0.00) },
-
-			-- Oversized Anatomical Exposed Prime Heart
-			{ partType = "Ball",     size = V(0.46, 0.58, 0.42), color = PALETTE.HEART_RED,   mat = Enum.Material.Neon,          trans = 0.02, relCF = C(-0.18, 0.12, -0.06) * angles(8, 0, -14), light = true },
-			{ partType = "Ball",     size = V(0.32, 0.36, 0.30), color = PALETTE.HEART_DARK,  mat = Enum.Material.SmoothPlastic, trans = 0.04, relCF = C(0.02, 0.22, -0.04) },
-			{ partType = "Ball",     size = V(0.28, 0.38, 0.26), color = PALETTE.HEART_CORE,  mat = Enum.Material.Neon,          trans = 0.00, relCF = C(-0.20, 0.10, -0.10) * angles(8, 0, -14) },
-			{ partType = "Cylinder", size = V(0.30, 0.14, 0.14), color = PALETTE.HEART_RED,   mat = Enum.Material.Neon,          trans = 0.02, relCF = C(-0.08, 0.40, -0.04) * angles(0, 0, 68) },
-			{ partType = "Cylinder", size = V(0.22, 0.11, 0.11), color = PALETTE.HEART_DARK,  mat = Enum.Material.SmoothPlastic, trans = 0.02, relCF = C(0.06, 0.38, -0.02) * angles(0, 0, 112) },
 
 			-- Branching Circulatory System + Glowing Dorsal Spine
 			{ partType = "Normal",   size = V(0.10, 0.62, 0.10), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-0.02, 0.00, -0.06) * angles(0, 0, -16), light = true },
@@ -499,7 +555,7 @@ return function(Core)
 			{ partType = "Normal", size = V(0.07, 0.84, 0.07), color = PALETTE.VEIN_CYAN,   mat = Enum.Material.Neon,          trans = 0.05, relCF = C(-side * 0.04, -0.48, -0.04) },
 		}
 
-		local coils = 12
+		local coils = 10
 		local turns = 2.65
 		local rBase = 0.265
 		local lastPos = nil
@@ -516,8 +572,8 @@ return function(Core)
 			local p0 = V(math.cos(th0) * r0, y0, math.sin(th0) * r0)
 			local p1 = V(math.cos(th1) * r1, y1, math.sin(th1) * r1)
 			local pMid = (p0 + p1) * 0.5
-			local segLen = (p1 - p0).Magnitude * 1.18
-			local thickness = lerp(0.11, 0.16, math.sin(fracMid * math.pi * 0.82))
+			local segLen = (p1 - p0).Magnitude * 1.22
+			local thickness = lerp(0.11, 0.165, math.sin(fracMid * math.pi * 0.82))
 
 			specs[#specs + 1] = {
 				partType = "Normal",
@@ -556,7 +612,9 @@ return function(Core)
 		specs[#specs + 1] = { partType = "Wedge",  size = V(0.24, 0.16, 0.44), color = PALETTE.SNAKE_SHELL,  mat = Enum.Material.SmoothPlastic, trans = 0.02, relCF = headBaseCF * C(0, 0.06, -0.06) }
 		specs[#specs + 1] = { partType = "Wedge",  size = V(0.18, 0.10, 0.36), color = PALETTE.SNAKE_BELLY,  mat = Enum.Material.Neon,          trans = 0.04, relCF = headBaseCF * C(0, -0.07, -0.06) * angles(198, 0, 0) }
 		specs[#specs + 1] = { partType = "Normal", size = V(0.26, 0.07, 0.14), color = PALETTE.SNAKE_SHELL,  mat = Enum.Material.SmoothPlastic, trans = 0.02, relCF = headBaseCF * C(0, 0.10, 0.06) }
-		specs[#specs + 1] = { partType = "Normal", size = V(0.25, 0.06, 0.08), color = PALETTE.SERPENT_GOLD, mat = Enum.Material.Neon,          trans = 0.00, relCF = headBaseCF * C(0, 0.08, -0.10), light = true }
+		specs[#specs + 1] = { partType = "Normal", size = V(0.26, 0.06, 0.08), color = PALETTE.SERPENT_GOLD, mat = Enum.Material.Neon,          trans = 0.00, relCF = headBaseCF * C(0, 0.08, -0.10), light = true }
+		-- Forked glowing energy tongue tip
+		specs[#specs + 1] = { partType = "Wedge",  size = V(0.05, 0.03, 0.24), color = PALETTE.PRIME_CYAN,   mat = Enum.Material.Neon,          trans = 0.08, relCF = headBaseCF * C(0, -0.02, -0.34) * angles(0, 0, 0) }
 
 		return specs
 	end
@@ -566,7 +624,7 @@ return function(Core)
 			{ partType = "Cylinder", size = V(0.16, 0.34, 0.34), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -0.04, 0) * angles(0, 0, 90) },
 			{ partType = "Normal",   size = V(0.36, 0.26, 0.40), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.30, relCF = C(0, -0.16, 0) },
 			{ partType = "Normal",   size = V(0.38, 0.10, 0.42), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0, -0.26, -0.02) },
-			{ partType = "Ball",     size = V(0.14, 0.14, 0.14), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-side * 0.04, -0.18, -0.10) },
+			{ partType = "Ball",     size = V(0.15, 0.15, 0.15), color = PALETTE.PRIME_CYAN,  mat = Enum.Material.Neon,          trans = 0.04, relCF = C(-side * 0.04, -0.18, -0.10) },
 			{ partType = "Normal",   size = V(0.36, 0.14, 0.24), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.20, relCF = C(0, -0.34, -0.14) * angles(-26, 0, 0) },
 			{ partType = "Normal",   size = V(0.34, 0.12, 0.20), color = PALETTE.FLESH_GLASS, mat = Enum.Material.Glass,         trans = 0.28, relCF = C(0, -0.37, -0.02) * angles(-78, 0, 0) },
 			{ partType = "Normal",   size = V(0.13, 0.22, 0.14), color = PALETTE.FLESH_INNER, mat = Enum.Material.SmoothPlastic, trans = 0.22, relCF = C(-side * 0.20, -0.24, -0.16) * angles(-38, 0, side * -28) },
@@ -647,15 +705,18 @@ return function(Core)
 		return specs
 	end
 
+	-- 16-Shard Prime Soul Aura for richer fiery silhouette
 	local function getMinosAuraSpecs()
 		local specs = {}
 		local sizes = {
-			V(0.28, 0.95, 0.14), V(0.24, 0.85, 0.14),
+			V(0.28, 1.00, 0.14), V(0.26, 0.92, 0.14),
+			V(0.24, 0.84, 0.12), V(0.24, 0.84, 0.12),
+			V(0.28, 0.96, 0.14), V(0.28, 0.96, 0.14),
 			V(0.22, 0.78, 0.12), V(0.22, 0.78, 0.12),
-			V(0.26, 0.90, 0.14), V(0.26, 0.90, 0.14),
-			V(0.20, 0.72, 0.12), V(0.20, 0.72, 0.12),
-			V(0.22, 0.82, 0.12), V(0.22, 0.82, 0.12),
-			V(0.18, 0.68, 0.12), V(0.18, 0.68, 0.12),
+			V(0.24, 0.88, 0.12), V(0.24, 0.88, 0.12),
+			V(0.20, 0.74, 0.12), V(0.20, 0.74, 0.12),
+			V(0.22, 0.90, 0.12), V(0.22, 0.90, 0.12),
+			V(0.18, 0.72, 0.12), V(0.18, 0.72, 0.12),
 		}
 		for i, sz in ipairs(sizes) do
 			specs[#specs + 1] = {
@@ -664,7 +725,7 @@ return function(Core)
 				size = sz,
 				color = (i % 3 == 0) and PALETTE.AURA_WHITE or PALETTE.PRIME_CYAN,
 				mat = Enum.Material.Neon,
-				trans = 0.24,
+				trans = (i % 3 == 0) and 0.16 or 0.24,
 				relCF = ID_CF,
 				light = (i == 1),
 			}
@@ -723,6 +784,123 @@ return function(Core)
 	end
 
 	-------------------------------------------------------------------
+	-- MOBILE EXTRA CONTROLS (SYMMETRICAL THUMB GRID MATCHING CORE HUD)
+	-------------------------------------------------------------------
+	local function destroyMobileExtras()
+		local pg = plr and plr:FindFirstChildOfClass("PlayerGui")
+		if pg then
+			local old = pg:FindFirstChild("MinosPrime_MobileExtra")
+			if old then pcall(function() old:Destroy() end) end
+		end
+	end
+
+	local function setupMobileExtras(STATE, triggerCombo, triggerPhase2)
+		destroyMobileExtras()
+		if not UserInputService.TouchEnabled then return end
+		local pg = plr and (plr:FindFirstChildOfClass("PlayerGui") or plr:WaitForChild("PlayerGui", 4))
+		if not pg then return end
+
+		local gui = Instance.new("ScreenGui")
+		gui.Name = "MinosPrime_MobileExtra"
+		gui.ResetOnSpawn = false
+		gui.IgnoreGuiInset = true
+		gui.DisplayOrder = 26
+		gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+		gui.Parent = pg
+
+		local function makeBtn(name, text, size, pos, accentColor, onPress)
+			local btn = Instance.new("TextButton")
+			btn.Name = name
+			btn.Size = size
+			btn.Position = pos
+			btn.BackgroundColor3 = Color3.new(0, 0, 0)
+			btn.BackgroundTransparency = 0.42
+			btn.BorderSizePixel = 0
+			btn.Font = Enum.Font.GothamBold
+			btn.TextSize = 13
+			btn.TextColor3 = Color3.fromRGB(245, 245, 245)
+			btn.Text = text
+			btn.Active = true
+			btn.Selectable = false
+			btn.AutoButtonColor = true
+			btn.Parent = gui
+
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 3)
+			corner.Parent = btn
+
+			local bar = Instance.new("Frame")
+			bar.Name = "AccentStrip"
+			bar.Size = UDim2.new(1, 0, 0, 3)
+			bar.BackgroundColor3 = accentColor
+			bar.BorderSizePixel = 0
+			bar.Parent = btn
+
+			local fill = Instance.new("Frame")
+			fill.Name = "CooldownFill"
+			fill.AnchorPoint = Vector2.new(0, 1)
+			fill.Position = UDim2.fromScale(0, 1)
+			fill.Size = UDim2.fromScale(1, 0)
+			fill.BackgroundColor3 = accentColor
+			fill.BackgroundTransparency = 0.72
+			fill.BorderSizePixel = 0
+			fill.ZIndex = 0
+			fill.Parent = btn
+
+			local st = Instance.new("UIStroke")
+			st.Color = accentColor
+			st.Thickness = 1
+			st.Transparency = 0.65
+			st.Parent = btn
+
+			btn.Activated:Connect(function()
+				if STATE and STATE.alive and not STATE.isSettingUp then
+					onPress(btn, st, bar, fill)
+				end
+			end)
+			return btn, st, bar, fill
+		end
+
+		-- Matches Core's exact right-thumb layout:
+		--   [PHASE II] [     SPRINT     ]  (y = -214, h = 36)
+		--   [ BLITZ  ] [ JUDGE ] [SERPENT] (y = -168, h = 54)
+		--   [ COMBO  ] [ DASH  ] [ SLIDE ] (y = -104, h = 54)
+		local comboBtn, comboStroke, comboBar, comboFill = makeBtn(
+			"ComboBtn",
+			"COMBO",
+			UDim2.fromOffset(72, 54),
+			UDim2.new(1, -254, 1, -104),
+			PALETTE.PRIME_CYAN,
+			function()
+				triggerCombo()
+			end
+		)
+
+		local p2Btn, p2Stroke, p2Bar, p2Fill = makeBtn(
+			"Phase2Btn",
+			"PHASE II",
+			UDim2.fromOffset(72, 36),
+			UDim2.new(1, -254, 1, -214),
+			PALETTE.AURA_WHITE,
+			function()
+				triggerPhase2(true)
+			end
+		)
+
+		STATE.custom.mobGui = gui
+		STATE.custom.mobRefs = {
+			comboBtn = comboBtn,
+			comboStroke = comboStroke,
+			comboBar = comboBar,
+			comboFill = comboFill,
+			p2Btn = p2Btn,
+			p2Stroke = p2Stroke,
+			p2Bar = p2Bar,
+			p2Fill = p2Fill,
+		}
+	end
+
+	-------------------------------------------------------------------
 	-- EXPORTED MODULE FOR CORE
 	-------------------------------------------------------------------
 	Core.start({
@@ -748,16 +926,20 @@ return function(Core)
 			HUD_UNIT_HEADER = "P-1 // KING OF LUST",
 			HUD_WEAPON_TITLE = "JUDGEMENT // SERPENT",
 			HUD_WEAPON_COLOR = PALETTE.PRIME_CYAN,
-			HUD_KEY_HINT = "[LMB] BOXING  [R] THY END/OVERHEAD  [E] SERPENT  [F] JUDGEMENT  [C] DIE/CRUSH  [G] PHASE II",
+			HUD_KEY_HINT = "[LMB] COMBO  [R] BLITZ/OVERHEAD  [E] SERPENT  [F] JUDGEMENT  [C] DIE/CRUSH  [G] PHASE II",
 			BGM_URL = "https://raw.githubusercontent.com/thatonexploiter/ultrakill-f3x/main/audio/order.mp3",
 			BGM_FILE = "minos_order.mp3",
 			BGM_FALLBACK_ID = "rbxassetid://15081073002",
 			BGM_VOLUME = 0.46,
 			HUD_PIP_COLOR = PALETTE.SERPENT_GOLD,
+
+			-- Core Mobile Buttons (joined cleanly by MinosPrime_MobileExtra for COMBO + PHASE II)
 			MOBILE_PRIMARY_LABEL = "SERPENT",
 			MOBILE_PRIMARY_COLOR = PALETTE.SERPENT_GOLD,
 			MOBILE_SECONDARY_LABEL = "JUDGE",
 			MOBILE_SECONDARY_COLOR = PALETTE.PRIME_CYAN,
+			MOBILE_TERTIARY_LABEL = "BLITZ",
+			MOBILE_TERTIARY_COLOR = PALETTE.JUDGEMENT_GOLD,
 		},
 
 		initState = function()
@@ -772,6 +954,7 @@ return function(Core)
 			STATE.custom.wasSlamming = false
 			STATE.custom.slamKind = "CRUSH"
 			STATE.custom.slamDir = V(0, -1, 0)
+			STATE.custom.dashFlareUntil = 0
 			STATE.custom.debris = {}
 
 			STATE.custom.serpent = {
@@ -840,60 +1023,17 @@ return function(Core)
 					STATE.camShake = math.max(STATE.camShake, 0.72)
 					STATE.fovKick = math.max(STATE.fovKick, 10)
 					if hrp then
-						Core.spawnRing(hrp.Position, PALETTE.PRIME_CYAN, 1.4, 15.0, 0.36)
+						Core.spawnRing(hrp.Position, PALETTE.PRIME_CYAN, 1.4, 15.5, 0.36)
+						Core.spawnRing(hrp.Position + V(0, 0.8, 0), PALETTE.AURA_WHITE, 1.0, 11.5, 0.28)
 						Core.spawnFlash(hrp.Position, PALETTE.AURA_WHITE, 1.4, 7.5, 0.28)
 					end
 				else
 					Core.playSFX("COIN_FLIP", 0.75, 0.75, "PARRY")
 				end
 			end
-			STATE.custom.triggerPhase2 = triggerPhase2
 
-			if STATE.custom.lmbConn then pcall(function() STATE.custom.lmbConn:Disconnect() end) end
-			if STATE.custom.keyConn then pcall(function() STATE.custom.keyConn:Disconnect() end) end
-			if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) end
-
-			local function cleanupAll()
-				if STATE.custom.lmbConn then pcall(function() STATE.custom.lmbConn:Disconnect() end) STATE.custom.lmbConn = nil end
-				if STATE.custom.keyConn then pcall(function() STATE.custom.keyConn:Disconnect() end) STATE.custom.keyConn = nil end
-				if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) STATE.custom.diedConn = nil end
-				if STATE.custom.audioCleanup then STATE.custom.audioCleanup() end
-				if STATE.custom.debris then
-					for _, d in ipairs(STATE.custom.debris) do
-						if d.part then pcall(function() d.part:Destroy() end) end
-					end
-					table.clear(STATE.custom.debris)
-				end
-			end
-
-			local function isAliveState()
-				local cur = Core.getState()
-				if cur ~= STATE or not cur.alive then
-					cleanupAll()
-					return false
-				end
-				return true
-			end
-
-			-- Death cue
-			local initChar = Core.getChar()
-			local initHum = initChar and initChar:FindFirstChildOfClass("Humanoid")
-			if initHum then
-				STATE.custom.diedConn = initHum.Died:Connect(function()
-					playVoice("DEATH", 1.0, 1.0)
-					local hrp = initChar:FindFirstChild("HumanoidRootPart")
-					if hrp then
-						Core.spawnRing(hrp.Position, PALETTE.PRIME_CYAN, 1.5, 18.0, 0.45)
-						Core.spawnFlash(hrp.Position, PALETTE.AURA_WHITE, 2.0, 9.0, 0.35)
-					end
-				end)
-			end
-
-			-- LMB Boxing Combo + Synced Hitstun + 2-Stage Ground-Pin Finisher
-			STATE.custom.lmbConn = UserInputService.InputBegan:Connect(function(input, gp)
-				if not isAliveState() or gp or STATE.isSettingUp then return end
-				if input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
-
+			local function triggerCombo()
+				if not (STATE and STATE.alive) or STATE.isSettingUp then return end
 				local ja = STATE.custom.judgement
 				local bz = STATE.custom.blitz
 				local cb = STATE.custom.combo
@@ -930,53 +1070,133 @@ return function(Core)
 					Core.playSFX("COIN_FLIP", 0.92, 0.9, "PARRY")
 				end
 				Core.playSFX("PUNCH", cb.step == 4 and 0.80 or (0.98 + cb.step * 0.07), 0.92, "PARRY")
-			end)
+			end
 
-			-- [R] Full "THY END IS NOW!" 4-Hit Teleport Blitz / Aerial Overhead & [G] Phase 2 Overdrive
-			STATE.custom.keyConn = UserInputService.InputBegan:Connect(function(input, gp)
-				if not isAliveState() or gp or STATE.isSettingUp then return end
+			local function triggerBlitz()
+				if not (STATE and STATE.alive) or STATE.isSettingUp then return end
+				local ja = STATE.custom.judgement
+				local sa = STATE.custom.serpent
+				local bz = STATE.custom.blitz
 				local now = os.clock()
 				local cdMult = STATE.custom.phase2 and 0.72 or 1.0
 
-				if input.KeyCode == Enum.KeyCode.G then
-					triggerPhase2(true)
-					return
+				if ja.active or sa.kickPhase or bz.active then return end
+				if (now - bz.lastUsed) < (BLITZ_COOLDOWN * cdMult) then return end
+
+				local c = Core.getChar()
+				local hrp = c and c:FindFirstChild("HumanoidRootPart")
+				local hum = c and c:FindFirstChildOfClass("Humanoid")
+				if not (hrp and hum) then return end
+
+				local isAir = (hum.FloorMaterial == Enum.Material.Air) or (STATE.airBlend > 0.35)
+				local tChar = findNearestTarget(c, hrp.Position, BLITZ_RANGE, nil)
+
+				bz.active = true
+				bz.overheadOnly = isAir
+				bz.lastUsed = now
+				bz.startTime = now
+				bz.phase = 0
+				bz.targetChar = tChar
+				STATE.custom.combo.active = false
+
+				if isAir then
+					playVoice("USELESS", 1.0, 0.95)
+					Core.playSFX("COIN_FLIP", 0.90, 0.95, "PARRY")
+					Core.spawnFlash(hrp.Position, PALETTE.PRIME_CYAN, 0.7, 3.4, 0.16)
+				else
+					playVoice("THY_END", 1.0, 1.0)
+					Core.playSFX("COIN_FLIP", 0.84, 1.0, "PARRY")
+					Core.spawnFlash(hrp.Position + V(0, 0.6, 0), PALETTE.JUDGEMENT_GOLD, 0.8, 3.8, 0.18)
 				end
+			end
 
-				if input.KeyCode == Enum.KeyCode.R then
-					local ja = STATE.custom.judgement
-					local sa = STATE.custom.serpent
-					local bz = STATE.custom.blitz
-					if ja.active or sa.kickPhase or bz.active then return end
-					if (now - bz.lastUsed) < (BLITZ_COOLDOWN * cdMult) then return end
+			STATE.custom.triggerPhase2 = triggerPhase2
+			STATE.custom.triggerCombo = triggerCombo
+			STATE.custom.triggerBlitz = triggerBlitz
 
-					local c = Core.getChar()
-					local hrp = c and c:FindFirstChild("HumanoidRootPart")
-					local hum = c and c:FindFirstChildOfClass("Humanoid")
-					if not (hrp and hum) then return end
+			if STATE.custom.lmbConn then pcall(function() STATE.custom.lmbConn:Disconnect() end) end
+			if STATE.custom.keyConn then pcall(function() STATE.custom.keyConn:Disconnect() end) end
+			if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) end
 
-					local isAir = (hum.FloorMaterial == Enum.Material.Air) or (STATE.airBlend > 0.35)
-					local tChar = findNearestTarget(c, hrp.Position, BLITZ_RANGE, nil)
-
-					bz.active = true
-					bz.overheadOnly = isAir
-					bz.lastUsed = now
-					bz.startTime = now
-					bz.phase = 0
-					bz.targetChar = tChar
-					STATE.custom.combo.active = false
-
-					if isAir then
-						playVoice("USELESS", 1.0, 0.95)
-						Core.playSFX("COIN_FLIP", 0.90, 0.95, "PARRY")
-						Core.spawnFlash(hrp.Position, PALETTE.PRIME_CYAN, 0.7, 3.4, 0.16)
-					else
-						playVoice("THY_END", 1.0, 1.0)
-						Core.playSFX("COIN_FLIP", 0.84, 1.0, "PARRY")
-						Core.spawnFlash(hrp.Position + V(0, 0.6, 0), PALETTE.JUDGEMENT_GOLD, 0.8, 3.8, 0.18)
+			local function cleanupAll()
+				if STATE.custom.lmbConn then pcall(function() STATE.custom.lmbConn:Disconnect() end) STATE.custom.lmbConn = nil end
+				if STATE.custom.keyConn then pcall(function() STATE.custom.keyConn:Disconnect() end) STATE.custom.keyConn = nil end
+				if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) STATE.custom.diedConn = nil end
+				if STATE.custom.audioCleanup then STATE.custom.audioCleanup() end
+				if STATE.custom.mobGui then pcall(function() STATE.custom.mobGui:Destroy() end) STATE.custom.mobGui = nil end
+				STATE.custom.mobRefs = nil
+				destroyMobileExtras()
+				if STATE.custom.debris then
+					for _, d in ipairs(STATE.custom.debris) do
+						if d.part then pcall(function() d.part:Destroy() end) end
 					end
+					table.clear(STATE.custom.debris)
+				end
+			end
+			STATE.custom.cleanupAll = cleanupAll
+
+			local function isAliveState()
+				local cur = Core.getState()
+				if cur ~= STATE or not cur.alive then
+					cleanupAll()
+					return false
+				end
+				return true
+			end
+
+			-- Build custom mobile buttons (COMBO + PHASE II)
+			setupMobileExtras(STATE, triggerCombo, triggerPhase2)
+
+			-- Death cue
+			local initChar = Core.getChar()
+			local initHum = initChar and initChar:FindFirstChildOfClass("Humanoid")
+			if initHum then
+				STATE.custom.diedConn = initHum.Died:Connect(function()
+					playVoice("DEATH", 1.0, 1.0)
+					local hrp = initChar:FindFirstChild("HumanoidRootPart")
+					if hrp then
+						Core.spawnRing(hrp.Position, PALETTE.PRIME_CYAN, 1.5, 18.0, 0.45)
+						Core.spawnFlash(hrp.Position, PALETTE.AURA_WHITE, 2.0, 9.0, 0.35)
+					end
+				end)
+			end
+
+			-- PC LMB Boxing Combo
+			STATE.custom.lmbConn = UserInputService.InputBegan:Connect(function(input, gp)
+				if not isAliveState() or gp or STATE.isSettingUp then return end
+				if input.UserInputType == Enum.UserInputType.MouseButton1 then
+					triggerCombo()
 				end
 			end)
+
+			-- PC [R] Blitz / Overhead & [G] Phase 2 Overdrive
+			STATE.custom.keyConn = UserInputService.InputBegan:Connect(function(input, gp)
+				if not isAliveState() or gp or STATE.isSettingUp then return end
+				if input.KeyCode == Enum.KeyCode.G then
+					triggerPhase2(true)
+				elseif input.KeyCode == Enum.KeyCode.R then
+					triggerBlitz()
+				end
+			end)
+		end,
+
+		onSetupComplete = function()
+			local STATE = Core.getState()
+			if STATE and STATE.alive and STATE.custom and STATE.custom.triggerCombo and STATE.custom.triggerPhase2 then
+				setupMobileExtras(STATE, STATE.custom.triggerCombo, STATE.custom.triggerPhase2)
+			end
+		end,
+
+		onDash = function()
+			local STATE = Core.getState()
+			if not (STATE and STATE.alive) then return end
+			STATE.custom.dashFlareUntil = os.clock() + 0.34
+			local c = Core.getChar()
+			local hrp = c and c:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				Core.spawnRing(hrp.Position, STATE.custom.phase2 and PALETTE.AURA_WHITE or PALETTE.PRIME_CYAN, 0.9, 6.2, 0.22)
+				Core.spawnFlash(hrp.Position, PALETTE.PRIME_CYAN, 0.9, 4.2, 0.16)
+			end
 		end,
 
 		buildModel = function(_, _, _, _, torsoInitCF)
@@ -1005,7 +1225,10 @@ return function(Core)
 			end
 
 			addMinos("minosHead", getMinosHeadSpecs(), headInitCF)
+			addMinos("minosHalo", getMinosHaloSpecs(), headInitCF)
 			addMinos("minosBody", getMinosChestSpecs(), chestCF, "chest")
+			addMinos("minosHeart", getMinosHeartSpecs(), chestCF)
+			addMinos("minosCrests", getMinosCrestSpecs(), chestCF)
 			addMinos("minosBody", getMinosAbdomenSpecs(), abdomenCF, "abdomen")
 			addMinos("minosBody", getMinosPelvisSpecs(), pelvisCF, "pelvis")
 
@@ -1067,7 +1290,7 @@ return function(Core)
 			Core.playSFX("PUNCH", 0.90, 0.95, "PARRY")
 		end,
 
-		-- [F] / JUDGEMENT: "JUDGEMENT!"
+		-- [F] / JUDGE: "JUDGEMENT!"
 		onSecondary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
@@ -1102,6 +1325,14 @@ return function(Core)
 			STATE.custom.playVoice("JUDGEMENT", STATE.custom.phase2 and 1.06 or 1.0, 1.0)
 			Core.playSFX("COIN_FLIP", 0.72, 1.0, "PARRY")
 			Core.spawnFlash(hrp.Position + V(0, 0.8, 0), PALETTE.JUDGEMENT_GOLD, 0.9, 4.2, 0.24)
+		end,
+
+		-- [R] / BLITZ (Core Mobile SwapBtn slot automatically becomes "BLITZ"!)
+		onTertiary = function()
+			local STATE = Core.getState()
+			if STATE and STATE.alive and STATE.custom and STATE.custom.triggerBlitz then
+				STATE.custom.triggerBlitz()
+			end
 		end,
 
 		stepCharacter = function(_, c, hrp, hum, _, ctx)
@@ -1350,10 +1581,11 @@ return function(Core)
 				Core.playSFX("COIN_FLIP", 0.92, 1.0, "PARRY")
 				Core.spawnRing(launchPos, PALETTE.SERPENT_GOLD, 0.7, 4.2, 0.22)
 				Core.spawnFlash(launchPos, PALETTE.JUDGEMENT_GOLD, 0.8, 3.6, 0.16)
+				STATE.camShake = math.max(STATE.camShake, 0.28)
 			end
 
 			-------------------------------------------------------------------
-			-- MOVE 1: [LMB] SYNCED HITSTUN BOXING COMBO + 2-STAGE GROUND-PIN FINISHER
+			-- MOVE 1: [LMB / COMBO] BOXING COMBO + 2-STAGE GROUND-PIN FINISHER
 			-------------------------------------------------------------------
 			local cb = STATE.custom.combo
 			if cb.active then
@@ -1375,7 +1607,6 @@ return function(Core)
 						rHandPitch, rHandRoll = 18 * k, -28 * k
 						lUpperPitch, lForePitch = lerp(lUpperPitch, -28, k), lerp(lForePitch, 48, k)
 					elseif cb.step == 1 then
-						-- M1 #1: Left Snap Jab
 						local w = clamp(cEl / 0.05, 0, 1)
 						local k = easeOutBack(clamp(cEl / 0.12, 0, 1))
 						local rec = clamp((cEl - 0.16) / 0.14, 0, 1)
@@ -1391,7 +1622,6 @@ return function(Core)
 						rUpperPitch = lerp(rUpperPitch, 56, w)
 						rForePitch = lerp(rForePitch, 108, w)
 					elseif cb.step == 2 then
-						-- M1 #2: Heavy Right Cross
 						local w = clamp(cEl / 0.05, 0, 1)
 						local k = easeOutBack(clamp(cEl / 0.12, 0, 1))
 						local rec = clamp((cEl - 0.16) / 0.14, 0, 1)
@@ -1407,7 +1637,6 @@ return function(Core)
 						lUpperPitch = lerp(lUpperPitch, 52, w)
 						lForePitch = lerp(lForePitch, 108, w)
 					elseif cb.step == 3 then
-						-- M1 #3: Left Hook (Lateral Whip)
 						local k = easeOutBack(clamp(cEl / 0.14, 0, 1))
 						pelvisYaw = lerp(pelvisYaw, -36, k)
 						torsoYaw = lerp(torsoYaw, -56, k)
@@ -1419,7 +1648,6 @@ return function(Core)
 						lForePitch = lerp(lForePitch, 64, k)
 						lHandRoll = lerp(lHandRoll, -45, k)
 					else
-						-- M1 #4: Windup -> Ground-Pin Impact (0.19s - 0.37s) -> Detonation Rip-Up (0.37s+)
 						if cEl < 0.14 then
 							local w = easeOutQuad(cEl / 0.14)
 							torsoY += 0.28 * w
@@ -1442,7 +1670,6 @@ return function(Core)
 							lUpperPitch = lerp(lUpperPitch, -40, k)
 							lForePitch = lerp(lForePitch, 44, k)
 						else
-							-- Rip fist out of the ground as the Prime detonation erupts
 							local rec = easeOutBack(clamp((cEl - 0.38) / 0.22, 0, 1))
 							torsoY -= 0.78 * (1 - rec)
 							pelvisPitch = lerp(-26, 8 * (1 - rec), rec)
@@ -1453,10 +1680,9 @@ return function(Core)
 						end
 					end
 
-					-- Synced Forward Step so Minos advances smoothly with the target's hitstun push
 					if not cb.lungeDone and cEl >= 0.03 then
 						cb.lungeDone = true
-						local tChar, tHRP = findNearestTarget(c, hrp.Position, COMBO_RANGE + 7, nil)
+						local _, tHRP = findNearestTarget(c, hrp.Position, COMBO_RANGE + 7, nil)
 						if tHRP then
 							snapTurnTowards(hrp, tHRP.Position, inFP)
 							local d = (tHRP.Position - hrp.Position).Magnitude
@@ -1471,7 +1697,6 @@ return function(Core)
 						end
 					end
 
-					-- Hit Registration (Stage 1 on M1 #4 pins target + spawns ground crater stones)
 					local hitFrame = (cb.step == 4 and not cb.uppercut) and 0.19 or 0.07
 					if not cb.hitDone and cEl >= hitFrame then
 						cb.hitDone = true
@@ -1488,8 +1713,6 @@ return function(Core)
 							Core.spawnRing(impactPos - V(0, 1.8, 0), PALETTE.PRIME_CYAN, 1.0, 8.2, 0.24)
 							Core.spawnFlash(impactPos - V(0, 1.2, 0), PALETTE.PRIME_CYAN, 1.0, 5.2, 0.20)
 							STATE.camShake = math.max(STATE.camShake, 0.55)
-
-							-- Spawn Ground Crater Stones + Initial Impact Shards!
 							spawnGroundCraterDebris(STATE, c, impactPos, 3.8, 8, true)
 
 							if tChar and tHRP then
@@ -1501,6 +1724,7 @@ return function(Core)
 							if cb.uppercut then
 								kb = UPPERCUT_KNOCKBACK
 								hrp.AssemblyLinearVelocity = V(hrp.AssemblyLinearVelocity.X * 0.4, 58, hrp.AssemblyLinearVelocity.Z * 0.4)
+								STATE.camShake = math.max(STATE.camShake, 0.34)
 							elseif cb.step == 2 then
 								kb = CROSS_KNOCKBACK
 							elseif cb.step == 3 then
@@ -1519,7 +1743,6 @@ return function(Core)
 						end
 					end
 
-					-- Stage 2 of 4th M1: Delayed Prime Ground Detonation + Wall-Splat Launch + Secondary Shards
 					if cb.step == 4 and not cb.uppercut and not cb.detonateDone and cEl >= 0.37 then
 						cb.detonateDone = true
 						local blastPos = cb.pinPos
@@ -1531,8 +1754,6 @@ return function(Core)
 						Core.spawnFlash(blastPos, PALETTE.JUDGEMENT_GOLD, 1.5, 7.6, 0.26)
 						STATE.camShake = math.max(STATE.camShake, 0.82)
 						STATE.fovKick = math.max(STATE.fovKick, 11)
-
-						-- Launch extra flying rock & glowing energy debris out of the crater!
 						spawnGroundCraterDebris(STATE, c, blastPos, 4.4, 12, false)
 
 						local tChar = cb.pinTarget
@@ -1546,7 +1767,6 @@ return function(Core)
 							local flatDir = V(launchDir.X, 0, launchDir.Z)
 							flatDir = (flatDir.Magnitude > 0.1) and flatDir.Unit or hrp.CFrame.LookVector
 
-							-- Wall-Splat Check (~18 studs behind target)
 							local wallHit = raycastSurface(tHRP.Position, flatDir * 18, { c, tChar, getDebrisFolder() })
 							local kb = wallHit and WALLSPLAT_KNOCKBACK or FINISHER_KNOCKBACK
 
@@ -1578,7 +1798,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- MOVE 2: [R] FULL "THY END IS NOW!" 4-HIT BLITZ / AERIAL OVERHEAD
+			-- MOVE 2: [R / BLITZ] FULL "THY END IS NOW!" 4-HIT BLITZ / OVERHEAD
 			-------------------------------------------------------------------
 			local bz = STATE.custom.blitz
 			if bz.active then
@@ -1658,6 +1878,7 @@ return function(Core)
 
 							local isLast = (curBeat == 4)
 							Core.playSFX("PUNCH", isLast and 0.78 or (1.02 + curBeat * 0.05), 0.96, "PARRY")
+							STATE.camShake = math.max(STATE.camShake, isLast and 0.72 or 0.22)
 							if isLast then
 								Core.playSFX("PARRY", 0.78, 1.0)
 								Core.playSFX("SHATTER", 0.84, 0.98, "PARRY")
@@ -1671,7 +1892,6 @@ return function(Core)
 								if isLast then
 									Core.spawnRing(hitHRP.Position, PALETTE.JUDGEMENT_GOLD, 1.2, 11.5, 0.30)
 									Core.addStyleBonus("+THY END IS NOW!!", 280, PALETTE.JUDGEMENT_GOLD)
-									STATE.camShake = math.max(STATE.camShake, 0.72)
 								else
 									Core.spawnRing(hitHRP.Position, PALETTE.PRIME_CYAN, 0.7, 4.6, 0.16)
 								end
@@ -1719,7 +1939,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- MOVE 3: [E] "PREPARE THYSELF!"
+			-- MOVE 3: [E / SERPENT] "PREPARE THYSELF!"
 			-------------------------------------------------------------------
 			if sa.kickPhase then
 				local sEl = (now - sa.startTime) * speedScale
@@ -1891,7 +2111,7 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- MOVE 4: [F] "JUDGEMENT!"
+			-- MOVE 4: [F / JUDGE] "JUDGEMENT!"
 			-------------------------------------------------------------------
 			local ja = STATE.custom.judgement
 			if ja.active then
@@ -2052,42 +2272,120 @@ return function(Core)
 			applyBucket("minosFoot", { lFoot = lFootCF, rFoot = rFootCF }, true)
 
 			-------------------------------------------------------------------
-			-- PHASE 2 FIERY PRIME SOUL AURA ("WEAK.") + ACTION FLARE
+			-- LIVING DOUBLE-BEAT EXPOSED HEART ("LUB-DUB")
 			-------------------------------------------------------------------
-			local showAura = p2 or STATE.dash.active or ja.active or bz.active or STATE.slam.active
+			local flareActive = p2 or STATE.dash.active or ja.active or bz.active or STATE.slam.active or (now < (STATE.custom.dashFlareUntil or 0))
+			local beatCycle = (t * (p2 and 1.85 or 1.15)) % 1.0
+			local lub = math.exp(-((beatCycle - 0.14) / 0.055) ^ 2)
+			local dub = math.exp(-((beatCycle - 0.30) / 0.065) ^ 2) * 0.72
+			local beat = clamp(lub + dub, 0, 1)
+			local heartKick = beat * (p2 and 0.085 or 0.048)
+
+			applyBucket("minosHeart", {
+				heartShell = chestCF * C(0, 0, -heartKick),
+				heartCore  = chestCF * C(0, 0, -heartKick * 1.45),
+				heartAura  = chestCF * C(0, beat * 0.03, -heartKick * 0.75),
+				heartAorta = chestCF,
+			}, true)
+
+			-------------------------------------------------------------------
+			-- ROTATING FLOATING PRIME SOUL HALO
+			-------------------------------------------------------------------
+			local haloSpin = t * (flareActive and 3.1 or 1.15)
+			local haloRadius = (p2 and 1.38 or 1.18) + (ja.active and 0.32 or 0) + (beat * 0.05)
+			local haloCenter = headCF * C(0, 0.92 + math.sin(t * 2.4) * 0.06, 0.62) * angles(12 + math.sin(t * 1.5) * 4, 0, math.cos(t * 1.2) * 5)
+			local haloMap = {}
+			for i = 1, 8 do
+				local a = haloSpin + (i - 1) * (math.pi * 2 / 8)
+				local px = math.cos(a) * haloRadius
+				local py = math.sin(a) * haloRadius
+				local rotZ = math.deg(a) + 90
+				haloMap["halo" .. i] = haloCenter * C(px, py, 0) * angles(0, 0, rotZ)
+			end
+			applyBucket("minosHalo", haloMap, true)
+
+			-------------------------------------------------------------------
+			-- FLOATING SHOULDER ENERGY FINS (FLARE ON ACTION & PHASE II)
+			-------------------------------------------------------------------
+			local finFlare = (flareActive and 0.38 or 0) + STATE.sprintBlend * 0.22 + (ja.active and 0.24 or 0)
+			local finBob = math.sin(t * 3.4) * 0.08
+			local crestMap = {
+				crestL1 = chestCF * C(-1.05 - finFlare, 0.72 + finBob, 0.76) * angles(-18, -22, 24 + finFlare * 26),
+				crestL2 = chestCF * C(-1.32 - finFlare * 1.1, 0.34 - finBob, 0.86) * angles(-22, -26, 44 + finFlare * 30),
+				crestR1 = chestCF * C(1.05 + finFlare, 0.72 + finBob, 0.76) * angles(-18, 22, -24 - finFlare * 26),
+				crestR2 = chestCF * C(1.32 + finFlare * 1.1, 0.34 - finBob, 0.86) * angles(-22, 26, -44 - finFlare * 30),
+			}
+			applyBucket("minosCrests", crestMap, true)
+
+			-------------------------------------------------------------------
+			-- PHASE 2 FIERY PRIME SOUL AURA (16 DYNAMIC SHARDS)
+			-------------------------------------------------------------------
 			local auraMap = {}
-			if showAura then
+			if flareActive then
 				local anchors = {
 					chestCF, chestCF,
 					lUpperCF, rUpperCF,
 					lForeCF * C(0, -0.5, 0), rForeCF * C(0, -0.5, 0),
-					headCF * C(0, 0.7, 0), headCF * C(0, 0.7, 0),
+					headCF * C(0, 0.75, 0), headCF * C(0, 0.75, 0),
 					lThighCF * C(0, -0.5, 0), rThighCF * C(0, -0.5, 0),
 					abdomenCF, pelvisBaseCF,
+					lShinCF * C(0, -0.4, 0), rShinCF * C(0, -0.4, 0),
+					chestCF * C(0, 0.4, 0.5), chestCF * C(0, -0.1, 0.5),
 				}
-				for i = 1, 12 do
+				for i = 1, 16 do
 					local anchor = anchors[i] or chestCF
-					local ph = t * 9.5 + i * 1.17
-					local orbitR = (i <= 2 or i >= 11) and 0.92 or 0.42
+					local ph = t * (p2 and 11.2 or 9.2) + i * 1.07
+					local orbitR = (i <= 2 or i >= 11) and (p2 and 1.02 or 0.88) or 0.44
 					local ox = math.cos(ph) * orbitR
 					local oz = math.sin(ph) * orbitR
-					local oy = (math.sin(t * 14 + i * 1.9) * 0.24) + ((t * 2.2 + i * 0.37) % 0.65) - 0.15
-					auraMap["aura" .. i] = anchor * C(ox, oy, oz) * angles(math.sin(ph) * 22, -math.deg(ph), math.cos(ph) * 18)
+					local oy = (math.sin(t * 14 + i * 1.9) * 0.24) + ((t * 2.4 + i * 0.37) % 0.70) - 0.16
+					auraMap["aura" .. i] = anchor * C(ox, oy, oz) * angles(math.sin(ph) * 24, -math.deg(ph), math.cos(ph) * 20)
 				end
 			else
-				for i = 1, 12 do
+				for i = 1, 16 do
 					auraMap["aura" .. i] = PARK_CF
 				end
 			end
 			applyBucket("minosAura", auraMap, true)
 
 			-------------------------------------------------------------------
-			-- HUD STATUS & CORE CFRAME EXPORT
+			-- MOBILE EXTRA BUTTON VISUAL FEEDBACK
 			-------------------------------------------------------------------
 			local cdMult = p2 and 0.72 or 1.0
+			local mobRefs = STATE.custom.mobRefs
+			if mobRefs then
+				if mobRefs.comboFill and mobRefs.comboStroke then
+					local cbElapsed = now - cb.lastUsed
+					local cbReady = clamp(cbElapsed / (COMBO_COOLDOWN * cdMult), 0, 1)
+					mobRefs.comboFill.Size = UDim2.fromScale(1, 1 - cbReady)
+					local activeCol = cb.active and PALETTE.JUDGEMENT_GOLD or PALETTE.PRIME_CYAN
+					mobRefs.comboStroke.Color = activeCol
+					mobRefs.comboBar.BackgroundColor3 = activeCol
+					if cb.active and cb.step == 4 then
+						mobRefs.comboBtn.Text = "FINISHER"
+					elseif cb.active and cb.step > 0 then
+						mobRefs.comboBtn.Text = "HIT " .. tostring(cb.step)
+					else
+						mobRefs.comboBtn.Text = "COMBO"
+					end
+				end
+				if mobRefs.p2Btn and mobRefs.p2Stroke and mobRefs.p2Bar then
+					local pCol = p2 and PALETTE.PRIME_CYAN or PALETTE.AURA_WHITE
+					mobRefs.p2Btn.Text = p2 and "PHASE II:\nON" or "PHASE II"
+					mobRefs.p2Btn.TextColor3 = p2 and PALETTE.PRIME_CYAN or Color3.fromRGB(245, 245, 245)
+					mobRefs.p2Stroke.Color = pCol
+					mobRefs.p2Bar.BackgroundColor3 = pCol
+					mobRefs.p2Fill.Size = UDim2.fromScale(1, p2 and 1 or 0)
+				end
+			end
+
+			-------------------------------------------------------------------
+			-- HUD STATUS & CORE CFRAME EXPORT
+			-------------------------------------------------------------------
 			local judgeCharge = clamp((now - ja.lastUsed) / (JUDGEMENT_COOLDOWN * cdMult), 0, 1)
 			local serpentCharge = clamp((now - sa.lastUsed) / (SERPENT_COOLDOWN * cdMult), 0, 1)
-			local hudCharge = math.min(judgeCharge, serpentCharge)
+			local blitzCharge = clamp((now - bz.lastUsed) / (BLITZ_COOLDOWN * cdMult), 0, 1)
+			local hudCharge = math.min(judgeCharge, math.min(serpentCharge, blitzCharge))
 
 			local titleText = p2 and "WEAK. // PHASE II" or "JUDGEMENT // SERPENT"
 			local titleColor = p2 and PALETTE.AURA_WHITE or PALETTE.PRIME_CYAN
