@@ -265,13 +265,41 @@ local DEFAULT_CONFIG = {
 	},
 
 	MAX_CREATE_WORKERS = 20,
+	-- Idle baseline
 	MAX_IN_FLIGHT = 4,      -- concurrent SyncMove invocations (lanes)
 	SEND_INTERVAL = 0.02,   -- per-lane pacing floor
 	PENDING_DEPTH = 4,      -- base poses in flight per part
 	PAYLOAD_CAP = 24,       -- max parts per invocation
 	SYNC_ADAPTIVE = true,   -- auto-tune pending depth and lanes from measured RTT
 	SYNC_TARGET_RATE = 30,  -- desired poses per second per moving part
-	SYNC_MAX_DEPTH = 6,     -- hard cap for the adaptive pending depth
+	SYNC_MAX_DEPTH = 6,     -- hard cap for adaptive pending depth (idle)
+
+	-- Dynamic movement boost (prevents shattering during walk/sprint/dash/slide/slam)
+	MOVE_SYNC_BOOST = true,
+	MOVE_SPEED_THRESHOLD = 2.0,    -- studs/s to enter "move" tier
+	FAST_SPEED_THRESHOLD = 28.0,   -- studs/s (or dash/slide/slam) to enter "fast" tier
+
+	MOVE_MAX_IN_FLIGHT = 8,
+	MOVE_SEND_INTERVAL = 0.008,
+	MOVE_PENDING_DEPTH = 6,
+	MOVE_TARGET_RATE = 60,
+	MOVE_PAYLOAD_CAP = 64,
+	MOVE_POS_EPS = 0.025,
+	MOVE_ROT_EPS_DEG = 1.2,
+
+	FAST_MAX_IN_FLIGHT = 12,
+	FAST_SEND_INTERVAL = 0.0,      -- fire as soon as a lane is free
+	FAST_PENDING_DEPTH = 8,
+	FAST_TARGET_RATE = 90,
+	FAST_PAYLOAD_CAP = 140,
+	FAST_POS_EPS = 0.015,
+	FAST_ROT_EPS_DEG = 0.8,
+
+	-- When moving, bundle all drifted rig parts into ONE SyncMove call so limbs move atomically
+	MOVE_WHOLE_RIG_BATCH = true,
+	COHERENT_POS_EPS = 0.005,
+	COHERENT_ROT_EPS_DEG = 0.25,
+
 	ENABLE_MODEL_SYNC = false, -- move whole rigid buckets via one Model pivot entry (experimental)
 	POS_EPS = 0.055,
 	ROT_EPS_DEG = 2.2,
@@ -2465,7 +2493,7 @@ function Core.triggerSlideOrSlam()
 end
 
 -- ============================================================================
--- DISPATCH F3X DO RIG COM SEQUENCIAMENTO (seq/ack)
+-- DISPATCH F3X DO RIG COM SEQUENCIAMENTO (seq/ack) E BOOST DE MOVIMENTO
 -- ============================================================================
 local function cfDiffExceeds(a, b, posEps, rotEpsDeg)
 	if (a.Position - b.Position).Magnitude >= posEps then return true end
@@ -2473,12 +2501,83 @@ local function cfDiffExceeds(a, b, posEps, rotEpsDeg)
 	return math.acos(clamp(a.RightVector:Dot(b.RightVector), -1, 1)) >= rad(rotEpsDeg)
 end
 
--- Sync v2: up to PENDING_DEPTH poses in flight per part across MAX_IN_FLIGHT lanes.
--- Per-part update rate ~= min(PENDING_DEPTH / RTT, 1 / SEND_INTERVAL).
+local function getMovementSyncProfile()
+	if not CONFIG.MOVE_SYNC_BOOST then
+		return {
+			mode = "idle",
+			maxLanes = CONFIG.MAX_IN_FLIGHT,
+			sendInterval = CONFIG.SEND_INTERVAL,
+			payloadCap = CONFIG.PAYLOAD_CAP,
+			pendingDepth = CONFIG.PENDING_DEPTH,
+			maxDepth = CONFIG.SYNC_MAX_DEPTH,
+			targetRate = CONFIG.SYNC_TARGET_RATE,
+			posEps = CONFIG.POS_EPS,
+			rotEpsDeg = CONFIG.ROT_EPS_DEG,
+			wholeRig = false,
+		}
+	end
+
+	local c = getChar()
+	local hrp = c and c:FindFirstChild("HumanoidRootPart")
+	local speed = hrp and hrp.AssemblyLinearVelocity.Magnitude or 0
+	local isAction = (STATE.dash and STATE.dash.active)
+		or (STATE.slide and STATE.slide.active)
+		or (STATE.slam and STATE.slam.active)
+		or STATE.isGliding
+		or (os.clock() < (STATE.slamJumpUntil or 0))
+
+	if isAction or speed >= CONFIG.FAST_SPEED_THRESHOLD then
+		return {
+			mode = "fast",
+			maxLanes = CONFIG.FAST_MAX_IN_FLIGHT,
+			sendInterval = CONFIG.FAST_SEND_INTERVAL,
+			payloadCap = CONFIG.FAST_PAYLOAD_CAP,
+			pendingDepth = CONFIG.FAST_PENDING_DEPTH,
+			maxDepth = CONFIG.FAST_PENDING_DEPTH,
+			targetRate = CONFIG.FAST_TARGET_RATE,
+			posEps = CONFIG.FAST_POS_EPS,
+			rotEpsDeg = CONFIG.FAST_ROT_EPS_DEG,
+			wholeRig = CONFIG.MOVE_WHOLE_RIG_BATCH,
+		}
+	elseif speed >= CONFIG.MOVE_SPEED_THRESHOLD or (STATE.walkBlend and STATE.walkBlend > 0.08) then
+		return {
+			mode = "move",
+			maxLanes = CONFIG.MOVE_MAX_IN_FLIGHT,
+			sendInterval = CONFIG.MOVE_SEND_INTERVAL,
+			payloadCap = CONFIG.MOVE_PAYLOAD_CAP,
+			pendingDepth = CONFIG.MOVE_PENDING_DEPTH,
+			maxDepth = CONFIG.MOVE_PENDING_DEPTH,
+			targetRate = CONFIG.MOVE_TARGET_RATE,
+			posEps = CONFIG.MOVE_POS_EPS,
+			rotEpsDeg = CONFIG.MOVE_ROT_EPS_DEG,
+			wholeRig = CONFIG.MOVE_WHOLE_RIG_BATCH,
+		}
+	end
+
+	return {
+		mode = "idle",
+		maxLanes = CONFIG.MAX_IN_FLIGHT,
+		sendInterval = CONFIG.SEND_INTERVAL,
+		payloadCap = CONFIG.PAYLOAD_CAP,
+		pendingDepth = CONFIG.PENDING_DEPTH,
+		maxDepth = CONFIG.SYNC_MAX_DEPTH,
+		targetRate = CONFIG.SYNC_TARGET_RATE,
+		posEps = CONFIG.POS_EPS,
+		rotEpsDeg = CONFIG.ROT_EPS_DEG,
+		wholeRig = false,
+	}
+end
+
+-- Sync v2: pre-allocate full lane pool up to the highest movement tier
 local function ensureSyncLanes()
 	if STATE.lanes then return STATE.lanes end
+	local poolSize = math.max(
+		CONFIG.MAX_IN_FLIGHT or 4,
+		CONFIG.MOVE_MAX_IN_FLIGHT or 4,
+		CONFIG.FAST_MAX_IN_FLIGHT or 4
+	)
 	STATE.lanes = {}
-	for i = 1, CONFIG.MAX_IN_FLIGHT do
+	for i = 1, poolSize do
 		STATE.lanes[i] = {
 			busy = false,
 			sentAt = 0,
@@ -2502,10 +2601,10 @@ local function syncRefCF(b)
 	return b.serverCF or b.targetCF
 end
 
-local function canQueue(b)
+local function canQueue(b, posEps, rotEpsDeg, maxPending)
 	if not (b and b.part and b.part.Parent and b.targetCF) then return false end
-	if (b.pending or 0) >= (STATE.syncDepth or CONFIG.PENDING_DEPTH) then return false end
-	return cfDiffExceeds(b.targetCF, syncRefCF(b), CONFIG.POS_EPS, CONFIG.ROT_EPS_DEG)
+	if (b.pending or 0) >= (maxPending or STATE.syncDepth or CONFIG.PENDING_DEPTH) then return false end
+	return cfDiffExceeds(b.targetCF, syncRefCF(b), posEps or CONFIG.POS_EPS, rotEpsDeg or CONFIG.ROT_EPS_DEG)
 end
 
 local function syncScore(b)
@@ -2527,6 +2626,8 @@ end
 local function dispatchF3X(now)
 	if not STATE then return end
 	local lanes = ensureSyncLanes()
+	local profile = getMovementSyncProfile()
+	STATE.syncMode = profile.mode
 
 	for _, lane in ipairs(lanes) do
 		if lane.busy and (now - lane.sentAt) > math.max(0.6, lane.rtt * 3) then
@@ -2534,8 +2635,7 @@ local function dispatchF3X(now)
 		end
 	end
 
-	-- Adaptive rate control: per-part rate ~= depth / RTT, so pick the depth
-	-- that keeps the target rate, and only open as many lanes as are useful.
+	-- Adaptive rate control scaled by movement tier
 	local rttSum, rttCount = 0, 0
 	for _, lane in ipairs(lanes) do
 		if lane.rtt > 0 then
@@ -2545,11 +2645,17 @@ local function dispatchF3X(now)
 	end
 	local avgRtt = (rttCount > 0) and (rttSum / rttCount) or 0
 	if CONFIG.SYNC_ADAPTIVE and avgRtt > 0 then
-		STATE.syncDepth = math.clamp(math.ceil(CONFIG.SYNC_TARGET_RATE * avgRtt), 1, CONFIG.SYNC_MAX_DEPTH)
-		STATE.activeLanes = math.clamp(math.ceil(avgRtt / 0.035), 1, CONFIG.MAX_IN_FLIGHT)
+		STATE.syncDepth = math.clamp(math.ceil(profile.targetRate * avgRtt), profile.mode == "fast" and 3 or 1, profile.maxDepth)
+		if profile.mode == "fast" then
+			STATE.activeLanes = profile.maxLanes
+		elseif profile.mode == "move" then
+			STATE.activeLanes = math.clamp(math.ceil(avgRtt / 0.02), math.ceil(profile.maxLanes * 0.5), profile.maxLanes)
+		else
+			STATE.activeLanes = math.clamp(math.ceil(avgRtt / 0.035), 1, profile.maxLanes)
+		end
 	else
-		STATE.syncDepth = STATE.syncDepth or CONFIG.PENDING_DEPTH
-		STATE.activeLanes = STATE.activeLanes or CONFIG.MAX_IN_FLIGHT
+		STATE.syncDepth = profile.pendingDepth
+		STATE.activeLanes = profile.maxLanes
 	end
 	STATE.avgRTT = avgRtt
 
@@ -2557,13 +2663,10 @@ local function dispatchF3X(now)
 	if not ep then return end
 	STATE.ep = ep
 
-	local cand = {}
-	local function consider(b)
-		if canQueue(b) then cand[#cand + 1] = b end
-	end
+	local rigCand, extraCand = {}, {}
+	local anyRigMoved = false
 
-	-- Rigid buckets: one Model pivot entry covers a whole segment when the
-	-- bucket still moves rigidly and no part-level correction is in flight.
+	-- Rigid buckets (when ENABLE_MODEL_SYNC is true)
 	if CONFIG.ENABLE_MODEL_SYNC and STATE.segments then
 		for _, seg in ipairs(STATE.segments) do
 			local block, rep = seg.block, seg.rep
@@ -2588,8 +2691,9 @@ local function dispatchF3X(now)
 				end
 				if rigid then
 					block.targetCF = pivotNow
-					if not anyPartPending and (block.pending or 0) < CONFIG.PENDING_DEPTH and maxErr >= CONFIG.POS_EPS then
-						cand[#cand + 1] = block
+					if not anyPartPending and (block.pending or 0) < STATE.syncDepth and maxErr >= profile.posEps then
+						rigCand[#rigCand + 1] = block
+						anyRigMoved = true
 					end
 					seg.fallback = false
 				else
@@ -2599,25 +2703,68 @@ local function dispatchF3X(now)
 		end
 	end
 
+	-- Core character parts (always prioritized together so the body doesn't tear apart)
 	for _, b in ipairs(STATE.modelEntries) do
 		local seg = STATE.segOf and STATE.segOf[b]
-		if not seg or seg.fallback then consider(b) end
+		if not seg or seg.fallback then
+			if canQueue(b, profile.posEps, profile.rotEpsDeg, STATE.syncDepth) then
+				rigCand[#rigCand + 1] = b
+				anyRigMoved = true
+			end
+		end
 	end
-	for _, b in ipairs(STATE.proxyAccessories) do consider(b) end
+
+	-- Coherent snapshot: if the player is moving and any rig part drifted, sweep in
+	-- the remaining rig parts with even tiny drift so the whole pose lands in one call.
+	if profile.wholeRig and anyRigMoved then
+		local inRig = {}
+		for _, b in ipairs(rigCand) do inRig[b] = true end
+		for _, b in ipairs(STATE.modelEntries) do
+			if not inRig[b] then
+				local seg = STATE.segOf and STATE.segOf[b]
+				if (not seg or seg.fallback) and canQueue(b, CONFIG.COHERENT_POS_EPS, CONFIG.COHERENT_ROT_EPS_DEG, STATE.syncDepth) then
+					rigCand[#rigCand + 1] = b
+					inRig[b] = true
+				end
+			end
+		end
+	end
+
+	-- Accessories and FX go after core rig parts
+	for _, b in ipairs(STATE.proxyAccessories) do
+		local eps = (profile.wholeRig and anyRigMoved) and CONFIG.COHERENT_POS_EPS or profile.posEps
+		local rEps = (profile.wholeRig and anyRigMoved) and CONFIG.COHERENT_ROT_EPS_DEG or profile.rotEpsDeg
+		if canQueue(b, eps, rEps, STATE.syncDepth) then extraCand[#extraCand + 1] = b end
+	end
 	for _, fx in ipairs({ STATE.coinPart, STATE.flashPart, STATE.impactPart, STATE.ringPart }) do
-		if fx then consider(fx) end
+		if fx and canQueue(fx, profile.posEps, profile.rotEpsDeg, STATE.syncDepth) then
+			extraCand[#extraCand + 1] = fx
+		end
 	end
-	table.sort(cand, function(a, b) return syncScore(a) > syncScore(b) end)
+
+	table.sort(rigCand, function(a, b) return syncScore(a) > syncScore(b) end)
+	table.sort(extraCand, function(a, b) return syncScore(a) > syncScore(b) end)
+
+	local cand = {}
+	for _, b in ipairs(rigCand) do cand[#cand + 1] = b end
+	for _, b in ipairs(extraCand) do cand[#cand + 1] = b end
+
+	-- Ensure one single invocation can carry the whole rig when moving
+	local effectiveCap = profile.payloadCap
+	if profile.wholeRig and #rigCand > effectiveCap then
+		effectiveCap = math.min(#rigCand, 160)
+	end
 
 	local idx, taken = 1, {}
-	for laneIdx = 1, math.min(STATE.activeLanes or #lanes, #lanes) do
+	local maxActive = math.min(STATE.activeLanes or #lanes, #lanes)
+	for laneIdx = 1, maxActive do
 		local lane = lanes[laneIdx]
-		if not lane.busy and (now - lane.lastSend) >= CONFIG.SEND_INTERVAL then
+		if not lane.busy and (now - lane.lastSend) >= profile.sendInterval then
 			local payload, sent = {}, {}
-			while idx <= #cand and #payload < CONFIG.PAYLOAD_CAP do
+			while idx <= #cand and #payload < effectiveCap do
 				local b = cand[idx]
 				idx += 1
-				if not taken[b] and canQueue(b) then
+				if not taken[b] then
 					taken[b] = true
 					b.sendSeq += 1
 					b.pending = (b.pending or 0) + 1
@@ -2676,6 +2823,7 @@ function Core.getSyncStats()
 	if not (STATE and STATE.syncStats) then return nil end
 	local s = STATE.syncStats
 	return {
+		mode = STATE.syncMode or "idle",
 		rate = s.rate,          -- poses applied per second (acked)
 		rtt = s.rtt,            -- last measured smoothed RTT
 		depth = STATE.syncDepth or CONFIG.PENDING_DEPTH,
@@ -3345,6 +3493,7 @@ function Core.start(charDef)
 			swayYaw = 0, swayPitch = 0, swayX = 0, swayY = 0, prevCamLook = nil,
 		},
 
+		syncMode = "idle",
 		inFlight = 0, inFlightSince = 0, lastSendAt = 0, avgRTT = 0, seqCounter = 0,
 		hitstopUntil = 0, hitstopDur = 0.10, hitstopCC = nil,
 		connections = {}, charConnections = {}, proxyConnections = {},
