@@ -1,53 +1,72 @@
--- ULTRAKILL V2 MODULE (CLAIR DE LUNE - ESCALA 1.16x + KNUCKLEBLASTER + PIERCER / SHOTGUN + AERIAL MOVEMENT)
--- UPGRADED: armadura em camadas, knuckleblaster dinamico, troca de arma animada,
--- shotgun multi-pellet, idle de duelo, asas escalonadas, feedback de pouso/slam.
--- V3 FRENETICO: quick-swap cancel, Piercer Charged Beam, style meter contextual,
--- Core Blast, reverencia de 1-4, speedlines, fovKick dinamico e viewmodel cinetico.
+-- ULTRAKILL V2 MODULE (CLAIR DE LUNE // CLAIR DE SOLEIL — SCULPTED EDITION)
+-- Escala oficial 1.16x | Knuckleblaster + Whiplash + Piercer / Marksman / Core Eject Shotgun / Overheat Nailgun
 -- Carregado dinamicamente pelo loader.lua recebendo Core
 
 return function(Core)
+	local UserInputService = game:GetService("UserInputService")
+	local GuiService = game:GetService("GuiService")
+	local SoundService = game:GetService("SoundService")
+	local ContentProvider = game:GetService("ContentProvider")
+	local Workspace = game:GetService("Workspace")
+
 	local C, V = Core.C, Core.V
 	local ID_CF, PARK_CF = Core.ID_CF, Core.PARK_CF
 	local clamp, lerp, easeOutQuad, easeOutBack = Core.clamp, Core.lerp, Core.easeOutQuad, Core.easeOutBack
-	local angles, mirrorRelCF = Core.angles, Core.mirrorRelCF
+	local angles = Core.angles
 
-	local S = 1.16 -- Escala oficial V2 (~16% maior que V1)
+	local S = 1.16 -- Escala oficial V2 (~16% maior e mais robusto que V1)
 
+	-------------------------------------------------------------------
+	-- PALETA DE CORES (V2 STANDARDIZED ARMOR + KNUCKLEBLASTER + WHIPLASH)
+	-------------------------------------------------------------------
 	local PALETTE = {
-		RED_ARMOR = Color3.fromRGB(168, 28, 34),
-		LIGHT_RED_ARMOR = Color3.fromRGB(205, 44, 50),
-		DEEP_RED_ARMOR = Color3.fromRGB(115, 18, 24),
-		DARK_METAL = Color3.fromRGB(28, 30, 36),
-		GUN_STEEL = Color3.fromRGB(72, 78, 92),
-		SILVER_TRIM = Color3.fromRGB(175, 184, 198),
-		BLACK_TRIM = Color3.fromRGB(14, 15, 19),
-		YELLOW_NEON = Color3.fromRGB(255, 208, 30),
-		GOLD_WING = Color3.fromRGB(255, 205, 35),
-		BLUE_WING = Color3.fromRGB(70, 175, 255),
-		GREEN_WING = Color3.fromRGB(75, 255, 130),
-		RED_WING = Color3.fromRGB(255, 42, 48),
-		PIERCER_BLUE = Color3.fromRGB(80, 215, 255),
-		SHOTGUN_ORANGE = Color3.fromRGB(255, 145, 45),
-		KNUCKLE_BLAST = Color3.fromRGB(255, 75, 35),
-		BEAM_CORE = Color3.fromRGB(255, 255, 255),
-		BLOOD_RED = Color3.fromRGB(185, 26, 32),
+		-- Armadura V2 principal (vermelho mais encorpado que V1)
+		RED_ARMOR        = Color3.fromRGB(172, 28, 34),
+		LIGHT_RED_ARMOR  = Color3.fromRGB(214, 48, 52),
+		DEEP_RED_ARMOR   = Color3.fromRGB(112, 16, 22),
+		DARK_METAL       = Color3.fromRGB(28, 30, 38),
+		GUN_STEEL        = Color3.fromRGB(76, 84, 98),
+		SILVER_TRIM      = Color3.fromRGB(196, 204, 218),
+		BLACK_TRIM       = Color3.fromRGB(14, 15, 20),
+		BRASS_TRIM       = Color3.fromRGB(214, 172, 68),
+		SHELL_RED        = Color3.fromRGB(220, 44, 38),
+
+		-- Knuckleblaster (tom vermelho industrial modificado / mais escuro)
+		KB_RED           = Color3.fromRGB(146, 22, 26),
+		KB_DEEP          = Color3.fromRGB(94, 14, 18),
+
+		-- Whiplash (4-4: braco verde-oliva reaproveitado de uma Sentry)
+		WHIPLASH_GREEN   = Color3.fromRGB(104, 164, 58),
+		WHIPLASH_DARK    = Color3.fromRGB(56, 88, 36),
+		WHIPLASH_TIP     = Color3.fromRGB(175, 255, 102),
+
+		-- Luzes e asas dinamicas (Gold / Blue / Green / Red)
+		YELLOW_NEON      = Color3.fromRGB(255, 214, 38),
+		GOLD_WING        = Color3.fromRGB(255, 208, 36),
+		BLUE_WING        = Color3.fromRGB(72, 186, 255),
+		GREEN_WING       = Color3.fromRGB(74, 255, 132),
+		RED_WING         = Color3.fromRGB(255, 42, 48),
+		ENRAGED_EYE      = Color3.fromRGB(255, 58, 36),
+
+		-- Arsenal
+		PIERCER_BLUE     = Color3.fromRGB(82, 218, 255),
+		PIERCER_CORE     = Color3.fromRGB(220, 248, 255),
+		MARKSMAN_GREEN   = Color3.fromRGB(98, 255, 152),
+		MARKSMAN_GOLD    = Color3.fromRGB(255, 220, 64),
+		SHOTGUN_ORANGE   = Color3.fromRGB(255, 142, 40),
+		NAIL_AMBER       = Color3.fromRGB(255, 186, 48),
+		NAIL_OVERHEAT    = Color3.fromRGB(255, 242, 196),
+		KNUCKLE_BLAST    = Color3.fromRGB(255, 76, 32),
+		NUKE_RED         = Color3.fromRGB(255, 56, 38),
+		BEAM_CORE        = Color3.fromRGB(255, 255, 245),
+		STONE_FALLBACK   = Color3.fromRGB(108, 104, 100),
+		COIN_GOLD        = Color3.fromRGB(255, 212, 44),
+		COIN_FLASH_RED   = Color3.fromRGB(255, 40, 46),
 	}
 
-	-- Cores auxiliares (a PALETTE oficial fica intocada)
-	local EXTRA = {
-		RAGE_TRIM = Color3.fromRGB(255, 58, 44),
-		HOT_WHITE = Color3.fromRGB(255, 244, 226),
-		HEAT_DIM = Color3.fromRGB(18, 20, 26),
-		THRUST_DIM = Color3.fromRGB(96, 48, 22),
-		THRUST_HOT = Color3.fromRGB(255, 176, 70),
-		THRUST_RAGE = Color3.fromRGB(255, 70, 50),
-		KNUCKLE_DIM = Color3.fromRGB(92, 30, 18),
-		KNUCKLE_HOT = Color3.fromRGB(255, 236, 205),
-		SHELL_DIM = Color3.fromRGB(120, 66, 26),
-		PIERCER_HOT = Color3.fromRGB(215, 248, 255),
-		SHOTGUN_HOT = Color3.fromRGB(255, 236, 190),
-	}
-
+	-------------------------------------------------------------------
+	-- PROPORCOES ARTICULADAS (ALINHADAS AO CORE RIG GROUNDING)
+	-------------------------------------------------------------------
 	local V2_CHEST_OFFSET = 0.56 * S
 	local V2_ABDOMEN_OFFSET = -0.22 * S
 	local V2_PELVIS_OFFSET = -0.80 * S
@@ -58,484 +77,813 @@ return function(Core)
 	local V2_SOLE_DEPTH = math.abs(V2_PELVIS_OFFSET) + math.abs(V2_HIP_Y) + V2_THIGH_LEN + V2_SHIN_LEN + V2_SOLE_DEPTH_FROM_ANKLE
 	local V2_UPPER_ARM_LEN = 1.04 * S
 	local V2_FOREARM_LEN = 1.00 * S
+	local V2_SHOULDER_X = 1.14 * S
+	local V2_SHOULDER_Y = 0.24 * S
+	local V2_HIP_X = 0.48 * S
 
+	-- Offsets dos canos das armas no espaco local da mao (eixo -Y = frente do cano, -Z = topo)
 	local GUN_MOUNT_REL = ID_CF
-	local PIERCER_MUZZLE_LOCAL = C(0, -1.76 * S, -0.29 * S)
-	local SHOTGUN_MUZZLE_LOCAL = C(0, -1.86 * S, -0.28 * S)
-
-	local PIERCER_COOLDOWN = 0.55
-	local SHOTGUN_COOLDOWN = 0.72
-	local KNUCKLE_COOLDOWN = 0.65
-	local PIERCER_RANGE = 110
-	local SHOTGUN_RANGE = 42
-	local KNUCKLE_RANGE = 14.5
-	local KNUCKLE_BLAST_RADIUS = 20
-	local SWAP_DURATION = 0.36
-	local SWAP_QUICK_DURATION = 0.22   -- troca cancelando a recuperacao do tiro anterior
-	local SWAP_CANCEL_FRAC = 0.70      -- fracao do cooldown restante cancelada ao trocar
-	local QUICKSWAP_WINDOW = 1.2       -- janela (s) para bonus ARSENAL / QUICKDRAW apos trocar
-	local CHARGE_WINDOW = 0.80         -- janela (s) apos Dash/Slide para o Charged Beam
-	local POINT_BLANK_DIST = 12
-	local ENRAGE_CD_MULT = 0.80        -- furia reduz levemente a recuperacao dos disparos
-	local CORE_BLAST_WINDOW = 0.90     -- tiro de shotgun logo apos o soco vira Core Blast
-	local CORE_BLAST_RADIUS = 14
-	local SLAM_RADIUS = 18
-	local INTRO_DURATION = 1.1
-	local SPEEDLINE_INTERVAL = 0.08
-
-	local PIERCER_KB = { speed = 58, up = 26, spin = 10.0 }
-	local SHOTGUN_KB = { speed = 78, up = 34, spin = 13.0 }
-	local KNUCKLE_DIRECT_KB = { speed = 98, up = 44, spin = 16.0 }
-	local KNUCKLE_AOE_KB = { speed = 64, up = 38, spin = 12.0 }
-	local CHARGED_KB = { speed = 84, up = 36, spin = 13.0 }
-	local CORE_BLAST_KB = { speed = 104, up = 46, spin = 17.0 }
-	local SLAM_KB = { speed = 88, up = 52, spin = 14.0 }
+	local PIERCER_MUZZLE_LOCAL  = C(0, -1.78 * S, -0.30 * S)
+	local MARKSMAN_MUZZLE_LOCAL = C(0, -1.80 * S, -0.30 * S)
+	local SHOTGUN_MUZZLE_LOCAL  = C(0, -1.94 * S, -0.28 * S)
+	local NAILGUN_MUZZLE_LOCAL  = C(0, -1.92 * S, -0.26 * S)
+	local KB_BARREL_LOCAL       = C(0, -0.38 * S, -0.38 * S)
+	local WL_PALM_LOCAL         = C(0, -0.46 * S, -0.16 * S)
 
 	-------------------------------------------------------------------
-	-- HELPERS
+	-- TUNING DE COMBATE
 	-------------------------------------------------------------------
-	local function dampK(rate, dt)
-		return 1 - math.exp(-rate * dt)
-	end
+	local WEAPON_ORDER = { "piercer", "marksman", "shotgun", "nailgun" }
 
-	local function smoothstep(p)
-		p = clamp(p, 0, 1)
-		return p * p * (3 - 2 * p)
-	end
+	local LMB_COOLDOWNS = {
+		piercer  = 0.56, -- 3-round burst
+		marksman = 0.36, -- snappy hitscan
+		shotgun  = 0.72, -- 12-pellet buckshot
+		nailgun  = 0.085, -- rapid fire nail barrage
+	}
+	local ALT_COOLDOWNS = {
+		piercer  = 1.10, -- charged rail beam
+		marksman = 0.48, -- 3-coin toss (red flash ricoshot)
+		shotgun  = 1.05, -- core eject grenade
+		nailgun  = 1.35, -- overheat molten volley
+	}
+	local KNUCKLE_COOLDOWN  = 0.78
+	local WHIPLASH_COOLDOWN = 0.90
 
-	-- sobe rapido e cai suave: 0 -> 1 em `rise`, 1 -> 0 em `fall`
-	local function pulseEnv(el, rise, fall)
-		if el <= 0 then return 0 end
-		if el < rise then return easeOutQuad(el / rise) end
-		return 1 - easeOutQuad(clamp((el - rise) / fall, 0, 1))
-	end
+	local PIERCER_RANGE  = 130
+	local MARKSMAN_RANGE = 125
+	local SHOTGUN_RANGE  = 44
+	local NAIL_SPEED     = 175
+	local CORE_SPEED     = 66
+	local KNUCKLE_RANGE  = 15.0
+	local WHIPLASH_RANGE = 76
 
-	local function coneDir(axis, spreadDeg)
-		local up = (math.abs(axis.Y) > 0.97) and Vector3.xAxis or Vector3.yAxis
-		local basis = CFrame.lookAt(Vector3.zero, axis, up)
-		local a = math.rad(spreadDeg) * math.sqrt(math.random())
-		local r = math.random() * math.pi * 2
-		return (basis * Vector3.new(math.sin(a) * math.cos(r), math.sin(a) * math.sin(r), -math.cos(a))).Unit
-	end
+	local BURST_KB        = { speed = 26,  up = 10, spin = 5.0 }
+	local PIERCER_KB      = { speed = 82,  up = 32, spin = 13.0 }
+	local RICOSHOT_KB     = { speed = 96,  up = 38, spin = 15.0 }
+	local SHOTGUN_KB      = { speed = 80,  up = 34, spin = 13.5 }
+	local CORE_KB         = { speed = 92,  up = 42, spin = 15.0 }
+	local CORE_NUKE_KB    = { speed = 128, up = 58, spin = 20.0 }
+	local NAIL_KB         = { speed = 10,  up = 4,  spin = 1.5 }
+	local OVERHEAT_KB     = { speed = 22,  up = 10, spin = 4.0 }
+	local KNUCKLE_DIR_KB  = { speed = 102, up = 46, spin = 17.0 }
+	local KNUCKLE_AOE_KB  = { speed = 68,  up = 38, spin = 12.0 }
+	local SLAM_KB         = { speed = 84,  up = 48, spin = 14.0 }
 
-	local function reflectDir(d, n)
-		return (d - 2 * d:Dot(n) * n).Unit
-	end
+	-------------------------------------------------------------------
+	-- HOOK OPCIONAL DE AUDIO LOCAL DO EXECUTOR (SEM IDs FALSOS)
+	-------------------------------------------------------------------
+	local V2_LOCAL_AUDIO = {
+		BOW       = { file = "v2_bow.mp3",       vol = 0.90, pitch = 1.0 },
+		ENRAGED   = { file = "v2_enraged.mp3",   vol = 0.95, pitch = 1.0 },
+		COIN      = { file = "v2_coin.mp3",      vol = 0.92, pitch = 1.0 },
+		WHIPLASH  = { file = "v2_whiplash.mp3",  vol = 0.92, pitch = 1.0 },
+		CORE_NUKE = { file = "v2_corenuke.mp3",  vol = 1.00, pitch = 1.0 },
+	}
 
-	local function append(list, extra)
-		for _, e in ipairs(extra) do list[#list + 1] = e end
-		return list
-	end
-
-	local function setColor(part, col)
-		if part.Color ~= col then part.Color = col end
-	end
-
-	local function setLight(sp, brightness, col)
-		if sp.lightObj == nil then
-			sp.lightObj = sp.part:FindFirstChildWhichIsA("Light") or false
-		end
-		local l = sp.lightObj
-		if l then
-			if brightness ~= nil then l.Brightness = brightness end
-			if col then l.Color = col end
-		end
-	end
-
-	-- cores/brilho dinamicos locais (nao replicam; so estados discretos vao pelo syncPartColor)
-	local function applyDyn(sp, d)
-		local tag = sp.tag
-		if not tag or not sp.part then return end
-		local part = sp.part
-		if tag == "eyeGlow" then
-			setColor(part, d.eyeCol)
-			setLight(sp, d.eyeBright, d.eyeCol)
-		elseif tag == "accent" then
-			setColor(part, d.accentCol)
-			if sp.light then setLight(sp, nil, d.accentCol) end
-		elseif tag == "thruster" then
-			setColor(part, d.thrustCol)
-		elseif tag == "knuckleGlow" then
-			setColor(part, d.knGlowCol)
-		elseif tag == "knuckleShell" then
-			setColor(part, d.knShellCol)
-		elseif tag == "heat" then
-			local base = sp.origColor
-			local dim = base:Lerp(EXTRA.HEAT_DIM, 0.72)
-			setColor(part, dim:Lerp(base, d.charge):Lerp(sp.hot or EXTRA.HOT_WHITE, d.heat))
-		end
-	end
-
-	-- offsets mecanicos do knuckleblaster (espaco da junta)
-	local function knuckleOffset(tag, ext)
-		if tag == "knPiston" then
-			return C(0, -ext * 0.17 * S, 0)
-		elseif tag == "knPlate" then
-			return C(0, -ext * 0.07 * S, -ext * 0.05 * S)
+	local function resolveExecutorAudio(filename)
+		if not filename or filename == "" then return nil end
+		if type(isfile) == "function" and type(getcustomasset) == "function" then
+			for _, candidate in ipairs({ filename, "ultrakill_f3x_audio/" .. filename }) do
+				local okExists, exists = pcall(isfile, candidate)
+				if okExists and exists then
+					local okAsset, asset = pcall(getcustomasset, candidate)
+					if okAsset and asset and asset ~= "" then
+						return asset
+					end
+				end
+			end
 		end
 		return nil
 	end
 
-	local function gunPartCF(gp, gunRoot, d)
-		if gp.tag == "pump" then
-			return gunRoot * C(0, d.pump * 0.30 * S, 0) * gp.relCF
-		elseif gp.spinBase then
-			return gunRoot * gp.spinBase * angles(d.drumSpin, 0, 0) * gp.spinLocal
+	local function createOptionalAudio(STATE)
+		local active = {}
+		local preloaded = {}
+
+		task.spawn(function()
+			local list = {}
+			for key, def in pairs(V2_LOCAL_AUDIO) do
+				local custom = resolveExecutorAudio(def.file)
+				if custom then
+					local ok, s = pcall(function()
+						local snd = Instance.new("Sound")
+						snd.SoundId = custom
+						snd.Volume = 0
+						snd.Parent = SoundService
+						return snd
+					end)
+					if ok and s then
+						preloaded[key] = s
+						list[#list + 1] = s
+					end
+				end
+			end
+			if #list > 0 then
+				pcall(function() ContentProvider:PreloadAsync(list) end)
+			end
+		end)
+
+		local function playLocal(key, pitchMul, volMul)
+			local def = V2_LOCAL_AUDIO[key]
+			local ref = preloaded[key]
+			if not def or not ref then return false end
+			local c = Core.getChar()
+			local hrp = c and c:FindFirstChild("HumanoidRootPart")
+			local ok, s = pcall(function()
+				local snd = Instance.new("Sound")
+				snd.SoundId = ref.SoundId
+				snd.Volume = (def.vol or 0.9) * (volMul or 1.0)
+				snd.PlaybackSpeed = (def.pitch or 1.0) * (pitchMul or 1.0)
+				snd.RollOffMode = Enum.RollOffMode.InverseTapered
+				snd.RollOffMinDistance = 16
+				snd.RollOffMaxDistance = 150
+				snd.Parent = hrp or SoundService
+				snd:Play()
+				return snd
+			end)
+			if ok and s then
+				active[s] = true
+				task.delay(4.5, function()
+					active[s] = nil
+					pcall(function() s:Destroy() end)
+				end)
+				return true
+			end
+			return false
 		end
-		return gunRoot * gp.relCF
+
+		STATE.custom.audioCleanup = function()
+			for _, s in pairs(preloaded) do pcall(function() s:Destroy() end) end
+			for s in pairs(active) do pcall(function() s:Destroy() end) end
+			table.clear(preloaded)
+			table.clear(active)
+		end
+
+		return playLocal
 	end
 
 	-------------------------------------------------------------------
-	-- BLUEPRINTS DO MODELO V2 (ESCALA 1.16x + KNUCKLEBLASTER + SELO V2)
+	-- FX LOCAIS (MOEDAS, CORE EJECT, PREGOS, CAPSULAS, CABO WHIPLASH, DETRITOS)
 	-------------------------------------------------------------------
+	local FX_FOLDER_NAME = "F3XUltrakill_V2FX"
+
+	local function getFXFolder()
+		local cam = Workspace.CurrentCamera
+		local parentTarget = cam or Workspace
+		local folder = parentTarget:FindFirstChild(FX_FOLDER_NAME)
+		if not folder then
+			folder = Instance.new("Folder")
+			folder.Name = FX_FOLDER_NAME
+			folder.Parent = parentTarget
+		end
+		return folder
+	end
+
+	local function raycastSurface(origin, dir, extraIgnore)
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		local ignore = { getFXFolder() }
+		local c = Core.getChar()
+		if c then ignore[#ignore + 1] = c end
+		local st = Core.getState()
+		if st and st.proxyParts then
+			for _, p in ipairs(st.proxyParts) do
+				if p and p.Parent then ignore[#ignore + 1] = p end
+			end
+		end
+		if extraIgnore then
+			for _, inst in ipairs(extraIgnore) do
+				if inst then ignore[#ignore + 1] = inst end
+			end
+		end
+		params.FilterDescendantsInstances = ignore
+		params.IgnoreWater = true
+		return Workspace:Raycast(origin, dir, params)
+	end
+
+	local function makeFXPart(folder, size, color, mat, trans, partType)
+		local p
+		if partType == "Wedge" then
+			p = Instance.new("WedgePart")
+		else
+			p = Instance.new("Part")
+			if partType == "Cylinder" then
+				p.Shape = Enum.PartType.Cylinder
+			elseif partType == "Ball" then
+				p.Shape = Enum.PartType.Ball
+			end
+		end
+		p.Name = "F3XUltrakill_V2FXPart"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanTouch = false
+		p.CanQuery = false
+		p.CastShadow = false
+		p.Size = size
+		p.Color = color
+		p.Material = mat
+		p.Transparency = trans or 0
+		p.Parent = folder
+		return p
+	end
+
+	local function spawnBlastPillar(STATE, pos, color, radius, height, life)
+		local folder = getFXFolder()
+		local hit = raycastSurface(pos + V(0, 6, 0), V(0, -32, 0))
+		local baseY = hit and hit.Position.Y or (pos.Y - 2.4)
+		local basePos = V(pos.X, baseY, pos.Z)
+		local now = os.clock()
+		local list = STATE.custom.debris
+
+		local outer = makeFXPart(folder, V(height, radius * 2, radius * 2), color, Enum.Material.Neon, 0.30, "Cylinder")
+		local cf = C(basePos + V(0, height * 0.5, 0)) * angles(0, 0, 90)
+		outer.CFrame = cf
+
+		local inner = makeFXPart(folder, V(height * 1.04, radius * 0.85, radius * 0.85), PALETTE.BEAM_CORE, Enum.Material.Neon, 0.12, "Cylinder")
+		inner.CFrame = cf
+
+		list[#list + 1] = { part = outer, kind = "pillar", birth = now, life = life or 0.38, baseTrans = 0.30, baseSize = outer.Size, baseCF = cf }
+		list[#list + 1] = { part = inner, kind = "pillar", birth = now, life = (life or 0.38) * 0.82, baseTrans = 0.12, baseSize = inner.Size, baseCF = cf }
+	end
+
+	local function spawnShellCasing(STATE, originCF, ejectDir, isRedShell)
+		local folder = getFXFolder()
+		local now = os.clock()
+		local list = STATE.custom.debris
+		local col = isRedShell and PALETTE.SHELL_RED or PALETTE.BRASS_TRIM
+		local p = makeFXPart(folder, V(0.32 * S, 0.12 * S, 0.12 * S), col, Enum.Material.Metal, 0, "Cylinder")
+		p.CFrame = originCF
+		local startPos = originCF.Position
+		local vel = ejectDir * (14 + math.random() * 8) + V(0, 12 + math.random() * 6, 0)
+		list[#list + 1] = {
+			part = p,
+			kind = "ballistic",
+			pos = startPos,
+			vel = vel,
+			rot = V(math.random(-180, 180), math.random(-180, 180), math.random(-180, 180)),
+			rotVel = V(math.random(-720, 720), math.random(-720, 720), math.random(-720, 720)),
+			groundY = startPos.Y - 3.6,
+			birth = now,
+			life = 1.65,
+			baseTrans = 0,
+		}
+	end
+
+	local function spawnCraterDebris(STATE, impactPos, radius, burstCount, glowColor)
+		local folder = getFXFolder()
+		local hit = raycastSurface(impactPos + V(0, 5.0, 0), V(0, -18.0, 0))
+		local groundY = hit and hit.Position.Y or (impactPos.Y - 2.6)
+		local gCol = (hit and hit.Instance and hit.Instance.Color) or PALETTE.STONE_FALLBACK
+		local gMat = (hit and hit.Instance and hit.Instance.Material) or Enum.Material.Slate
+		if gMat == Enum.Material.Air or gMat == Enum.Material.Water then gMat = Enum.Material.Slate end
+
+		local center = V(impactPos.X, groundY, impactPos.Z)
+		local now = os.clock()
+		local list = STATE.custom.debris
+
+		for i = 1, 8 do
+			local ang = (i / 8) * math.pi * 2 + (math.random() - 0.5) * 0.25
+			local r = radius * (0.82 + math.random() * 0.28)
+			local outDir = V(math.cos(ang), 0, math.sin(ang))
+			local sz = V(0.76 + math.random() * 0.55, 0.48 + math.random() * 0.40, 0.90 + math.random() * 0.58)
+			local useGlow = (i % 3 == 0)
+			local part = makeFXPart(folder, sz, useGlow and glowColor or gCol:Lerp(PALETTE.STONE_FALLBACK, 0.25), useGlow and Enum.Material.Neon or gMat, useGlow and 0.20 or 0, "Wedge")
+			local sPos = center + outDir * r + V(0, -0.05, 0)
+			-- Inclina a rampa para fora em direcao ao impacto
+			part.CFrame = C(sPos, sPos - outDir) * angles(18 + math.random() * 14, (math.random() - 0.5) * 18, (math.random() - 0.5) * 16)
+			list[#list + 1] = { part = part, kind = "static", birth = now, life = 1.45 + math.random() * 0.45, baseTrans = useGlow and 0.20 or 0 }
+		end
+
+		for i = 1, burstCount do
+			local ang = math.random() * math.pi * 2
+			local hSpd = 12 + math.random() * 26
+			local uSpd = 18 + math.random() * 28
+			local sz = V(0.26 + math.random() * 0.36, 0.22 + math.random() * 0.34, 0.32 + math.random() * 0.42)
+			local isGlow = (i % 3 == 0)
+			local part = makeFXPart(folder, sz, isGlow and glowColor or gCol:Lerp(PALETTE.DARK_METAL, math.random() * 0.3), isGlow and Enum.Material.Neon or gMat, isGlow and 0.08 or 0, (i % 2 == 1) and "Wedge" or "Normal")
+			local startPos = center + V(math.cos(ang) * 0.8, 0.35, math.sin(ang) * 0.8)
+			part.CFrame = C(startPos)
+			list[#list + 1] = {
+				part = part,
+				kind = "ballistic",
+				pos = startPos,
+				vel = V(math.cos(ang) * hSpd, uSpd, math.sin(ang) * hSpd),
+				rot = V(math.random(-360, 360), math.random(-360, 360), math.random(-360, 360)),
+				rotVel = V(math.random(-460, 460), math.random(-460, 460), math.random(-460, 460)),
+				groundY = groundY + sz.Y * 0.35,
+				birth = now,
+				life = 1.15 + math.random() * 0.45,
+				baseTrans = isGlow and 0.08 or 0,
+			}
+		end
+	end
+
+	local function spawnCoin(STATE, startPos, vel, launchIdx)
+		local coins = STATE.custom.coins
+		if #coins >= 6 then
+			local old = table.remove(coins, 1)
+			if old.part then pcall(function() old.part:Destroy() end) end
+		end
+		local folder = getFXFolder()
+		local p = makeFXPart(folder, V(0.11 * S, 0.56 * S, 0.56 * S), PALETTE.COIN_GOLD, Enum.Material.Neon, 0.04, "Cylinder")
+		p.CFrame = C(startPos)
+		coins[#coins + 1] = {
+			part = p,
+			pos = startPos,
+			vel = vel,
+			birth = os.clock(),
+			life = 2.6,
+			redFlashAt = os.clock() + 0.52 + (launchIdx - 1) * 0.05,
+			autoFireAt = os.clock() + 0.88 + (launchIdx - 1) * 0.04,
+			flashed = false,
+			spin = math.random() * 360,
+		}
+	end
+
+	local function spawnCoreProjectile(STATE, startPos, vel)
+		local cores = STATE.custom.cores
+		if #cores >= 4 then
+			local old = table.remove(cores, 1)
+			if old.part then pcall(function() old.part:Destroy() end) end
+			if old.ring then pcall(function() old.ring:Destroy() end) end
+		end
+		local folder = getFXFolder()
+		local p = makeFXPart(folder, V(0.62 * S, 0.62 * S, 0.62 * S), PALETTE.SHOTGUN_ORANGE, Enum.Material.Neon, 0.02, "Ball")
+		local ring = makeFXPart(folder, V(0.22 * S, 0.82 * S, 0.82 * S), PALETTE.DARK_METAL, Enum.Material.Metal, 0, "Cylinder")
+		p.CFrame = C(startPos)
+		ring.CFrame = C(startPos)
+		cores[#cores + 1] = {
+			part = p,
+			ring = ring,
+			pos = startPos,
+			vel = vel,
+			birth = os.clock(),
+			life = 2.6,
+			spin = 0,
+		}
+	end
+
+	local function spawnNail(STATE, startPos, dir, isOverheat)
+		local nails = STATE.custom.nails
+		if #nails >= 40 then
+			local old = table.remove(nails, 1)
+			if old.part then pcall(function() old.part:Destroy() end) end
+		end
+		local folder = getFXFolder()
+		local col = isOverheat and PALETTE.SHOTGUN_ORANGE or PALETTE.NAIL_AMBER
+		local sz = isOverheat and V(0.11 * S, 0.11 * S, 1.35 * S) or V(0.08 * S, 0.08 * S, 1.05 * S)
+		local p = makeFXPart(folder, sz, col, Enum.Material.Neon, 0.05, "Normal")
+		p.CFrame = C(startPos, startPos + dir)
+		nails[#nails + 1] = {
+			part = p,
+			pos = startPos,
+			vel = dir * (isOverheat and (NAIL_SPEED * 1.16) or NAIL_SPEED),
+			birth = os.clock(),
+			life = 0.72,
+			overheat = isOverheat,
+		}
+	end
+
+	-------------------------------------------------------------------
+	-- BLUEPRINTS ESCULPIDOS — TODOS OS WEDGEPARTS COM NORMAL VERIFICADA
+	-- Convencao WedgePart padrao: rampa voltada para (+Y, -Z), parede atras (+Z)
+	--   UP+FWD   = angles(0, 0, 0)       | DN+FWD   = angles(0, 0, 180)
+	--   UP+BCK   = angles(0, 180, 0)     | DN+BCK   = angles(180, 0, 0)
+	--   UP+RIGHT = angles(0, -90, 0)     | UP+LEFT  = angles(0, 90, 0)
+	--   DN+RIGHT = angles(0, -90, 180)   | DN+LEFT  = angles(0, 90, 180)
+	--   FWD+R    = angles(0, 0, -90)     | FWD+L    = angles(0, 0, 90)
+	-------------------------------------------------------------------
+
 	local function getV2HeadSpecs()
 		return {
-			{ partType = "Cylinder", size = V(0.38, 0.30, 0.30) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.36 * S, 0.06 * S) * angles(0, 0, 90) },
-			{ partType = "Cylinder", size = V(0.38, 0.13, 0.13) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(-0.15 * S, -0.34 * S, -0.02 * S) * angles(10, 0, 82) },
-			{ partType = "Cylinder", size = V(0.38, 0.13, 0.13) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.15 * S, -0.34 * S, -0.02 * S) * angles(10, 0, 98) },
-			{ partType = "Normal",   size = V(0.80, 0.65, 1.16) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.04 * S, 0.05 * S) * angles(-6, 0, 0) },
-			{ partType = "Wedge",    size = V(0.88, 0.22, 1.32) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.44 * S, -0.02 * S) * angles(-5, 0, 0) },
-			{ partType = "Normal",   size = V(0.90, 0.11, 0.44) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.37 * S, -0.58 * S) * angles(-12, 0, 0) },
-			{ partType = "Wedge",    size = V(0.16, 0.16, 0.98) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0.55 * S, 0.12 * S) * angles(-4, 0, 0) },
-			{ partType = "Wedge",    size = V(0.16, 0.56, 1.00) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(-0.44 * S, 0, 0.02 * S) * angles(-6, -10, 6) },
-			{ partType = "Wedge",    size = V(0.16, 0.56, 1.00) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.44 * S, 0, 0.02 * S) * angles(-6, 10, -6) },
-			{ partType = "Cylinder", size = V(0.96, 0.20, 0.20) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, 0.04 * S, 0.08 * S) },
-			{ partType = "Normal",   size = V(0.64, 0.50, 0.28) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0.06 * S, 0.67 * S) * angles(-6, 0, 0) },
-			{ partType = "Normal",   size = V(0.46, 0.24, 0.12) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, 0.16 * S, 0.80 * S) * angles(-6, 0, 0) },
-			{ partType = "Wedge",    size = V(0.64, 0.22, 0.76) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.27 * S, -0.14 * S) * angles(174, 0, 0) },
-			{ partType = "Normal",   size = V(0.68, 0.50, 0.14) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.03 * S, -0.51 * S) * angles(-6, 0, 0) },
-			{ partType = "Cylinder", size = V(0.13, 0.46, 0.46) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, 0.03 * S, -0.56 * S) * angles(-6, 0, 0) * angles(0, 90, 0) },
-			{ partType = "Cylinder", size = V(0.15, 0.36, 0.36) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(0, 0.03 * S, -0.58 * S) * angles(-6, 0, 0) * angles(0, 90, 0), light = true, lightColor = PALETTE.YELLOW_NEON, tag = "eyeGlow" },
-			-- sobrancelhas anguladas (olhar agressivo)
-			{ partType = "Normal",   size = V(0.34, 0.07, 0.16) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(-0.20 * S, 0.19 * S, -0.58 * S) * angles(-6, 0, -16) },
-			{ partType = "Normal",   size = V(0.34, 0.07, 0.16) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0.20 * S, 0.19 * S, -0.58 * S) * angles(-6, 0, 16) },
-			-- trims neon laterais do visor (reagem ao enrage)
-			{ partType = "Normal",   size = V(0.05, 0.30, 0.05) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(-0.30 * S, 0.03 * S, -0.61 * S) * angles(-6, 0, 0), tag = "accent" },
-			{ partType = "Normal",   size = V(0.05, 0.30, 0.05) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(0.30 * S, 0.03 * S, -0.61 * S) * angles(-6, 0, 0), tag = "accent" },
-			-- grades de ventilacao laterais
-			{ partType = "Normal",   size = V(0.03, 0.28, 0.30) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(-0.53 * S, 0.02 * S, 0.22 * S) },
-			{ partType = "Normal",   size = V(0.03, 0.28, 0.30) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0.53 * S, 0.02 * S, 0.22 * S) },
-			-- antena traseira
-			{ partType = "Cylinder", size = V(0.48, 0.05, 0.05) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(-0.30 * S, 0.50 * S, 0.46 * S) * angles(0, 0, 90) },
+			-- Pescoco hidraulico + pistoes inclinados laterais
+			{ partType = "Cylinder", size = V(0.42, 0.30, 0.30) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, -0.36 * S, 0.06 * S) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.40, 0.11, 0.11) * S, color = PALETTE.SILVER_TRIM,     mat = Enum.Material.Metal,         relCF = C(-0.17 * S, -0.34 * S, -0.02 * S) * angles(12, 0, 80) },
+			{ partType = "Cylinder", size = V(0.40, 0.11, 0.11) * S, color = PALETTE.SILVER_TRIM,     mat = Enum.Material.Metal,         relCF = C(0.17 * S, -0.34 * S, -0.02 * S) * angles(12, 0, 100) },
+
+			-- Carcaca alongada tipo camera de seguranca (perfil hexagonal limpo)
+			{ partType = "Normal",   size = V(0.76, 0.60, 1.18) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.04 * S, 0.04 * S) * angles(-5, 0, 0) },
+			-- Capuz/visor angular superior (slope UP+FWD) + aba saliente frontal mais esguia
+			{ partType = "Wedge",    size = V(0.84, 0.20, 1.38) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.42 * S, -0.04 * S) * angles(-5, 0, 0) },
+			{ partType = "Normal",   size = V(0.86, 0.07, 0.24) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.32 * S, -0.66 * S) * angles(-10, 0, 0) },
+			-- Crista dorsal de metal escuro
+			{ partType = "Wedge",    size = V(0.16, 0.16, 0.94) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, 0.56 * S, 0.16 * S) * angles(-5, 0, 0) },
+
+			-- Bochechas chanfradas para fora (LEFT = +90 Y, RIGHT = -90 Y; tamanho X/Z invertidos!)
+			{ partType = "Wedge",    size = V(0.98, 0.26, 0.16) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(-0.46 * S, 0.20 * S, 0.02 * S) * angles(-5, 90, 0) },
+			{ partType = "Wedge",    size = V(0.98, 0.26, 0.16) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0.46 * S, 0.20 * S, 0.02 * S) * angles(-5, -90, 0) },
+			{ partType = "Wedge",    size = V(0.98, 0.28, 0.16) * S, color = PALETTE.DEEP_RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(-0.46 * S, -0.07 * S, 0.02 * S) * angles(-5, 90, 180) },
+			{ partType = "Wedge",    size = V(0.98, 0.28, 0.16) * S, color = PALETTE.DEEP_RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(0.46 * S, -0.07 * S, 0.02 * S) * angles(-5, -90, 180) },
+
+			-- Eixo/articulação lateral das orelhas (cilindro + tampas)
+			{ partType = "Cylinder", size = V(1.06, 0.22, 0.22) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, 0.04 * S, 0.10 * S) },
+			{ partType = "Cylinder", size = V(1.12, 0.12, 0.12) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, 0.04 * S, 0.10 * S) },
+
+			-- Traseira com dissipador de calor escalonado + aletas
+			{ partType = "Wedge",    size = V(0.66, 0.24, 0.34) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, 0.30 * S, 0.68 * S) * angles(0, 180, 0) },
+			{ partType = "Normal",   size = V(0.66, 0.44, 0.28) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, 0.02 * S, 0.69 * S) * angles(-5, 0, 0) },
+			{ partType = "Normal",   size = V(0.50, 0.08, 0.10) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, 0.14 * S, 0.84 * S) * angles(-5, 0, 0) },
+			{ partType = "Normal",   size = V(0.50, 0.08, 0.10) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, 0.00 * S, 0.84 * S) * angles(-5, 0, 0) },
+
+			-- Chanfro inferior da mandibula (DN+FWD = angles(0, 0, 180) — CORRIGIDO!)
+			{ partType = "Wedge",    size = V(0.62, 0.20, 0.88) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, -0.26 * S, -0.14 * S) * angles(-5, 0, 180) },
+
+			-- Cavidade frontal escura + anel da lente + 4 abas obturadoras + olho amarelo Neon
+			{ partType = "Normal",   size = V(0.70, 0.52, 0.14) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.03 * S, -0.52 * S) * angles(-5, 0, 0) },
+			{ partType = "Cylinder", size = V(0.14, 0.48, 0.48) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, 0.03 * S, -0.58 * S) * angles(-5, 90, 0) },
+			{ partType = "Cylinder", size = V(0.16, 0.36, 0.36) * S, color = PALETTE.YELLOW_NEON,     mat = Enum.Material.Neon,          relCF = C(0, 0.03 * S, -0.60 * S) * angles(-5, 90, 0), light = true, lightColor = PALETTE.YELLOW_NEON, tag = "v2eye" },
+			-- Abas obturadoras laterais da lente + detalhe de codigo de barras rente a bochecha esquerda (-X)
+			{ partType = "Normal",   size = V(0.06, 0.30, 0.08) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(-0.26 * S, 0.03 * S, -0.58 * S) * angles(-5, 0, 0) },
+			{ partType = "Normal",   size = V(0.06, 0.30, 0.08) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0.26 * S, 0.03 * S, -0.58 * S) * angles(-5, 0, 0) },
+			{ partType = "Normal",   size = V(0.02, 0.16, 0.07) * S, color = PALETTE.SILVER_TRIM,     mat = Enum.Material.SmoothPlastic, relCF = C(-0.47 * S, 0.14 * S, -0.18 * S) * angles(-5, 0, 0) },
+			{ partType = "Normal",   size = V(0.02, 0.16, 0.035) * S, color = PALETTE.SILVER_TRIM,    mat = Enum.Material.SmoothPlastic, relCF = C(-0.47 * S, 0.14 * S, -0.28 * S) * angles(-5, 0, 0) },
 		}
 	end
 
 	local function getV2ChestSpecs()
 		return {
-			{ partType = "Normal",   size = V(1.88, 0.84, 0.84) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.12 * S, 0.02 * S) },
-			{ partType = "Wedge",    size = V(0.84, 0.66, 0.34) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(-0.48 * S, 0.16 * S, -0.49 * S) * angles(0, 12, 180) },
-			{ partType = "Wedge",    size = V(0.84, 0.66, 0.34) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.48 * S, 0.16 * S, -0.49 * S) * angles(0, -12, 180) },
-			{ partType = "Normal",   size = V(0.36, 0.80, 0.26) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0.10 * S, -0.41 * S) },
-			-- selo V2: anel prata + duas hastes neon em "V" + barra inferior
-			{ partType = "Cylinder", size = V(0.05, 0.46, 0.46) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0, 0.18 * S, -0.565 * S) * angles(0, 90, 0) },
-			{ partType = "Normal",   size = V(0.07, 0.34, 0.05) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(-0.065 * S, 0.21 * S, -0.62 * S) * angles(0, 0, 17), light = true, lightColor = PALETTE.YELLOW_NEON, tag = "accent" },
-			{ partType = "Normal",   size = V(0.07, 0.34, 0.05) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(0.065 * S, 0.21 * S, -0.62 * S) * angles(0, 0, -17), tag = "accent" },
-			{ partType = "Normal",   size = V(0.26, 0.04, 0.05) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(0, 0.01 * S, -0.62 * S), tag = "accent" },
-			-- costuras escuras (paineis rebaixados)
-			{ partType = "Normal",   size = V(0.03, 0.76, 0.03) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(-0.21 * S, 0.12 * S, -0.415 * S) },
-			{ partType = "Normal",   size = V(0.03, 0.76, 0.03) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0.21 * S, 0.12 * S, -0.415 * S) },
-			{ partType = "Normal",   size = V(0.44, 0.19, 0.13) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(-0.55 * S, -0.06 * S, -0.48 * S) * angles(-10, 12, 0) },
-			{ partType = "Normal",   size = V(0.44, 0.19, 0.13) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0.55 * S, -0.06 * S, -0.48 * S) * angles(-10, -12, 0) },
-			{ partType = "Normal",   size = V(0.34, 0.07, 0.09) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(-0.55 * S, -0.06 * S, -0.52 * S) * angles(-10, 12, 0), tag = "accent" },
-			{ partType = "Normal",   size = V(0.34, 0.07, 0.09) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(0.55 * S, -0.06 * S, -0.52 * S) * angles(-10, -12, 0), tag = "accent" },
-			{ partType = "Normal",   size = V(0.36, 0.24, 0.05) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0.48 * S, 0.26 * S, -0.56 * S) * angles(-6, -12, 0) },
-			{ partType = "Normal",   size = V(0.04, 0.16, 0.04) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.38 * S, 0.26 * S, -0.58 * S) * angles(-6, -12, 16) },
-			{ partType = "Normal",   size = V(0.04, 0.16, 0.04) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.44 * S, 0.26 * S, -0.58 * S) * angles(-6, -12, -16) },
-			{ partType = "Normal",   size = V(0.11, 0.035, 0.04) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.55 * S, 0.32 * S, -0.58 * S) * angles(-6, -12, 0) },
-			{ partType = "Normal",   size = V(0.11, 0.035, 0.04) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.55 * S, 0.26 * S, -0.58 * S) * angles(-6, -12, 0) },
-			{ partType = "Normal",   size = V(0.11, 0.035, 0.04) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.55 * S, 0.20 * S, -0.58 * S) * angles(-6, -12, 0) },
-			{ partType = "Wedge",    size = V(0.34, 0.38, 0.84) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(-0.66 * S, 0.64 * S, 0.02 * S) * angles(0, 0, -18) },
-			{ partType = "Wedge",    size = V(0.34, 0.38, 0.84) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.66 * S, 0.64 * S, 0.02 * S) * angles(0, 0, 18) },
-			{ partType = "Normal",   size = V(0.92, 0.20, 0.74) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0.58 * S, 0.04 * S) },
-			{ partType = "Normal",   size = V(1.26, 0.34, 0.70) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.34 * S, 0.02 * S) },
-			{ partType = "Cylinder", size = V(2.08, 0.38, 0.38) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(0, 0.24 * S, 0.02 * S) },
+			-- Nucleo blindado mais robusto que V1
+			{ partType = "Normal",   size = V(1.86, 0.84, 0.82) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.12 * S, 0.04 * S) },
+			-- Peitorais chanfrados em V (DN+FWD corrigido e rente ao torax!)
+			{ partType = "Wedge",    size = V(0.84, 0.62, 0.24) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(-0.49 * S, 0.16 * S, -0.44 * S) * angles(0, 12, 180) },
+			{ partType = "Wedge",    size = V(0.84, 0.62, 0.24) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.49 * S, 0.16 * S, -0.44 * S) * angles(0, -12, 180) },
+			-- Chanfros laterais das costelas (DN+LEFT / DN+RIGHT) para V-taper de verdade
+			{ partType = "Wedge",    size = V(0.72, 0.42, 0.24) * S, color = PALETTE.DEEP_RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(-0.96 * S, -0.06 * S, 0.04 * S) * angles(0, 90, 180) },
+			{ partType = "Wedge",    size = V(0.72, 0.42, 0.24) * S, color = PALETTE.DEEP_RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(0.96 * S, -0.06 * S, 0.04 * S) * angles(0, -90, 180) },
+			-- Esterno central escuro + celula amarela luminosa
+			{ partType = "Normal",   size = V(0.32, 0.78, 0.20) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, 0.12 * S, -0.42 * S) },
+			{ partType = "Normal",   size = V(0.11, 0.44, 0.08) * S, color = PALETTE.YELLOW_NEON,     mat = Enum.Material.Neon,          relCF = C(0, 0.16 * S, -0.50 * S), light = true, lightColor = PALETTE.YELLOW_NEON, tag = "v2coreGlow" },
+
+			-- Dutos / entradas de ar peitorais (esquerda e direita)
+			{ partType = "Normal",   size = V(0.44, 0.18, 0.12) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.SmoothPlastic, relCF = C(-0.56 * S, -0.06 * S, -0.44 * S) * angles(-10, 12, 0) },
+			{ partType = "Normal",   size = V(0.44, 0.18, 0.12) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.SmoothPlastic, relCF = C(0.56 * S, -0.06 * S, -0.44 * S) * angles(-10, -12, 0) },
+			{ partType = "Normal",   size = V(0.34, 0.06, 0.08) * S, color = PALETTE.YELLOW_NEON,     mat = Enum.Material.Neon,          relCF = C(-0.56 * S, -0.06 * S, -0.48 * S) * angles(-10, 12, 0), tag = "v2coreGlow" },
+			{ partType = "Normal",   size = V(0.34, 0.06, 0.08) * S, color = PALETTE.YELLOW_NEON,     mat = Enum.Material.Neon,          relCF = C(0.56 * S, -0.06 * S, -0.48 * S) * angles(-10, -12, 0), tag = "v2coreGlow" },
+
+			-- Placa stencil "V2" NO PEITORAL ESQUERDO DO V2 (-X; vendo de frente em -Z, +X eh esquerda da tela!)
+			-- Todas as barras posicionadas com folga frontal fixa (-Z local) e livres da cunha peitoral
+			{ partType = "Normal",   size = V(0.44, 0.26, 0.05) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) },
+			-- Letra "V" (lado ESQUERDO da placa = +X local; topo aberto para fora, base unida!)
+			{ partType = "Normal",   size = V(0.036, 0.16, 0.03) * S, color = PALETTE.SILVER_TRIM,    mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) * C(0.125 * S, 0, -0.030 * S) * angles(0, 0, -18) },
+			{ partType = "Normal",   size = V(0.036, 0.16, 0.03) * S, color = PALETTE.SILVER_TRIM,    mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) * C(0.065 * S, 0, -0.030 * S) * angles(0, 0, 18) },
+			-- Algarismo "2" (lado DIREITO da placa = -X local; 5 barras completas!)
+			{ partType = "Normal",   size = V(0.115, 0.032, 0.03) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) * C(-0.08 * S, 0.064 * S, -0.030 * S) },
+			{ partType = "Normal",   size = V(0.032, 0.072, 0.03) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) * C(-0.122 * S, 0.032 * S, -0.030 * S) },
+			{ partType = "Normal",   size = V(0.115, 0.032, 0.03) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) * C(-0.08 * S, 0, -0.030 * S) },
+			{ partType = "Normal",   size = V(0.032, 0.072, 0.03) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) * C(-0.038 * S, -0.032 * S, -0.030 * S) },
+			{ partType = "Normal",   size = V(0.115, 0.032, 0.03) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(-0.50 * S, 0.27 * S, -0.575 * S) * angles(0, 12, 0) * C(-0.08 * S, -0.064 * S, -0.030 * S) },
+
+			-- Trapezios inclinados PARA FORA (UP+LEFT / UP+RIGHT — CORRIGIDO!)
+			{ partType = "Wedge",    size = V(0.76, 0.32, 0.48) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(-0.68 * S, 0.62 * S, 0.04 * S) * angles(0, 90, 0) },
+			{ partType = "Wedge",    size = V(0.76, 0.32, 0.48) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0.68 * S, 0.62 * S, 0.04 * S) * angles(0, -90, 0) },
+			-- Gola blindada + base inferior + eixo dos ombros
+			{ partType = "Normal",   size = V(0.92, 0.18, 0.72) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, 0.58 * S, 0.04 * S) },
+			{ partType = "Normal",   size = V(1.18, 0.30, 0.68) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, -0.34 * S, 0.04 * S) },
+			{ partType = "Cylinder", size = V(2.14, 0.38, 0.38) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.Metal,         relCF = C(0, 0.24 * S, 0.04 * S) },
 		}
 	end
 
 	local function getV2AbdomenSpecs()
 		return {
-			{ partType = "Cylinder", size = V(0.88, 0.40, 0.40) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0, 0.04 * S) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.76, 0.76, 0.52) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0, 0) },
-			{ partType = "Normal",   size = V(0.84, 0.18, 0.56) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, 0.14 * S, 0) },
-			{ partType = "Normal",   size = V(0.80, 0.18, 0.54) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -0.14 * S, 0) },
-			{ partType = "Cylinder", size = V(0.80, 0.16, 0.16) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(-0.30 * S, 0, -0.20 * S) * angles(0, 0, 84) },
-			{ partType = "Cylinder", size = V(0.80, 0.16, 0.16) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.30 * S, 0, -0.20 * S) * angles(0, 0, 96) },
-			{ partType = "Normal",   size = V(0.09, 0.58, 0.09) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(-0.44 * S, 0, -0.13 * S) * angles(0, 0, 10) },
-			{ partType = "Normal",   size = V(0.09, 0.58, 0.09) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.44 * S, 0, -0.13 * S) * angles(0, 0, -10) },
+			{ partType = "Cylinder", size = V(0.86, 0.40, 0.40) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(0, 0, 0.06 * S) * angles(0, 0, 90) },
+			{ partType = "Normal",   size = V(0.74, 0.74, 0.50) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.SmoothPlastic, relCF = C(0, 0, 0.02 * S) },
+			{ partType = "Normal",   size = V(0.84, 0.16, 0.56) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, 0.16 * S, 0.02 * S) },
+			{ partType = "Normal",   size = V(0.78, 0.16, 0.52) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, -0.14 * S, 0.02 * S) },
+			-- Pistoes frontais inclinados de cintura
+			{ partType = "Cylinder", size = V(0.78, 0.13, 0.13) * S, color = PALETTE.SILVER_TRIM,    mat = Enum.Material.Metal,         relCF = C(-0.30 * S, 0, -0.20 * S) * angles(0, 0, 82) },
+			{ partType = "Cylinder", size = V(0.78, 0.13, 0.13) * S, color = PALETTE.SILVER_TRIM,    mat = Enum.Material.Metal,         relCF = C(0.30 * S, 0, -0.20 * S) * angles(0, 0, 98) },
+			-- Hastes obliquas laterais vermelhas
+			{ partType = "Normal",   size = V(0.09, 0.58, 0.10) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(-0.44 * S, 0, -0.06 * S) * angles(0, 0, 14) },
+			{ partType = "Normal",   size = V(0.09, 0.58, 0.10) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.44 * S, 0, -0.06 * S) * angles(0, 0, -14) },
 		}
 	end
 
 	local function getV2PelvisSpecs()
 		return {
-			{ partType = "Normal",   size = V(1.22, 0.36, 0.64) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.02 * S, 0) },
-			{ partType = "Wedge",    size = V(0.64, 0.38, 0.40) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.06 * S, -0.28 * S) * angles(180, 0, 0) },
-			{ partType = "Normal",   size = V(0.18, 0.40, 0.50) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(-0.67 * S, -0.06 * S, 0.02 * S) * angles(0, 0, 12) },
-			{ partType = "Normal",   size = V(0.18, 0.40, 0.50) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0.67 * S, -0.06 * S, 0.02 * S) * angles(0, 0, -12) },
-			{ partType = "Cylinder", size = V(1.18, 0.30, 0.30) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -0.14 * S, 0) },
+			{ partType = "Normal",   size = V(1.22, 0.34, 0.62) * S, color = PALETTE.RED_ARMOR,      mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.02 * S, 0) },
+			-- Cota frontal chanfrada para baixo-frente (DN+FWD = angles(0, 0, 180) — CORRIGIDO!)
+			{ partType = "Wedge",    size = V(0.62, 0.38, 0.30) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.08 * S, -0.32 * S) * angles(0, 0, 180) },
+			-- Contra-forte traseiro (DN+BCK = angles(180, 0, 0))
+			{ partType = "Wedge",    size = V(0.72, 0.32, 0.24) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.06 * S, 0.32 * S) * angles(180, 0, 0) },
+			-- Saias blindadas laterais inclinadas para fora sobre os quadris (DN+LEFT / DN+RIGHT)
+			{ partType = "Wedge",    size = V(0.56, 0.38, 0.20) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(-0.68 * S, -0.06 * S, 0) * angles(0, 90, 180) },
+			{ partType = "Wedge",    size = V(0.56, 0.38, 0.20) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(0.68 * S, -0.06 * S, 0) * angles(0, -90, 180) },
+			-- Eixo central do quadril
+			{ partType = "Cylinder", size = V(1.22, 0.30, 0.30) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, -0.14 * S, 0) },
 		}
 	end
 
 	local function getV2CoreSpecs()
+		-- Mochila V-Pack angular dorsal para ancoragem das 8 asas
 		return {
-			{ partType = "Normal",   size = V(0.94, 0.92, 0.42) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.14 * S, 0.58 * S) },
-			{ partType = "Wedge",    size = V(0.82, 0.30, 0.42) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0.66 * S, 0.56 * S) * angles(16, 0, 0) },
-			{ partType = "Normal",   size = V(0.56, 0.98, 0.28) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0.12 * S, 0.72 * S) },
-			{ partType = "Normal",   size = V(0.24, 0.90, 0.26) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(-0.38 * S, 0.18 * S, 0.76 * S) * angles(0, 0, 16) },
-			{ partType = "Normal",   size = V(0.24, 0.90, 0.26) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0.38 * S, 0.18 * S, 0.76 * S) * angles(0, 0, -16) },
-			{ partType = "Normal",   size = V(0.18, 0.64, 0.14) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(0, 0.14 * S, 0.84 * S), light = true, lightColor = PALETTE.YELLOW_NEON, tag = "accent" },
-			{ partType = "Normal",   size = V(0.48, 0.24, 0.32) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(0, -0.35 * S, 0.66 * S) * angles(-18, 0, 0) },
-			-- bocais dos propulsores traseiros + brasa que reage a ar/dash/slam/enrage
-			{ partType = "Cylinder", size = V(0.40, 0.30, 0.30) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(-0.30 * S, -0.50 * S, 0.74 * S) * angles(0, 0, 90) },
-			{ partType = "Cylinder", size = V(0.40, 0.30, 0.30) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0.30 * S, -0.50 * S, 0.74 * S) * angles(0, 0, 90) },
-			{ partType = "Cylinder", size = V(0.06, 0.20, 0.20) * S, color = EXTRA.THRUST_DIM, mat = Enum.Material.Neon, relCF = C(-0.30 * S, -0.71 * S, 0.74 * S) * angles(0, 0, 90), tag = "thruster" },
-			{ partType = "Cylinder", size = V(0.06, 0.20, 0.20) * S, color = EXTRA.THRUST_DIM, mat = Enum.Material.Neon, relCF = C(0.30 * S, -0.71 * S, 0.74 * S) * angles(0, 0, 90), tag = "thruster" },
-			-- grades de ventilacao do pack
-			{ partType = "Normal",   size = V(0.56, 0.05, 0.04) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, 0.44 * S, 0.905 * S) },
-			{ partType = "Normal",   size = V(0.56, 0.05, 0.04) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, 0.33 * S, 0.905 * S) },
-			{ partType = "Normal",   size = V(0.56, 0.05, 0.04) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, 0.22 * S, 0.905 * S) },
+			{ partType = "Normal",   size = V(0.64, 0.94, 0.32) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, 0.14 * S, 0.58 * S) },
+			-- Capsulas laterais em V anguladas para fora
+			{ partType = "Normal",   size = V(0.36, 0.88, 0.34) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(-0.34 * S, 0.18 * S, 0.58 * S) * angles(0, 18, 12) },
+			{ partType = "Normal",   size = V(0.36, 0.88, 0.34) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0.34 * S, 0.18 * S, 0.58 * S) * angles(0, -18, -12) },
+			-- Tomada superior inclinada para cima-tras (UP+BCK = angles(0, 180, 0))
+			{ partType = "Wedge",    size = V(0.76, 0.30, 0.34) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.70 * S, 0.58 * S) * angles(0, 180, 0) },
+			-- Espinha dorsal metalica + celula luminosa central
+			{ partType = "Normal",   size = V(0.34, 0.86, 0.18) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, 0.14 * S, 0.78 * S) },
+			{ partType = "Normal",   size = V(0.16, 0.66, 0.10) * S, color = PALETTE.YELLOW_NEON,     mat = Enum.Material.Neon,          relCF = C(0, 0.14 * S, 0.84 * S), light = true, lightColor = PALETTE.YELLOW_NEON, tag = "v2coreGlow" },
+			-- Aletas laterais de ancoragem das asas
+			{ partType = "Normal",   size = V(0.18, 0.80, 0.22) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.Metal,         relCF = C(-0.42 * S, 0.18 * S, 0.74 * S) * angles(0, 0, 14) },
+			{ partType = "Normal",   size = V(0.18, 0.80, 0.22) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.Metal,         relCF = C(0.42 * S, 0.18 * S, 0.74 * S) * angles(0, 0, -14) },
+			-- Bocal de exaustao inferior (thruster bell)
+			{ partType = "Wedge",    size = V(0.60, 0.28, 0.34) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, -0.40 * S, 0.60 * S) * angles(180, 0, 0) },
+			{ partType = "Normal",   size = V(0.36, 0.16, 0.24) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.Metal,         relCF = C(0, -0.46 * S, 0.68 * S) * angles(-16, 0, 0) },
 		}
 	end
 
-	local function getV2SingleWingParts()
+	local function getV2WingSpecsForSide(side, wingIdx)
+		-- 4 tamanhos escalonados para silhueta em leque dramatica (asa 1 mais longa -> asa 4 menor)
+		local bladeLens = { 3.15, 2.75, 2.30, 1.80 }
+		local tipLens   = { 1.48, 1.32, 1.15, 0.96 }
+		local bladeLen = bladeLens[wingIdx] * S
+		local tipLen   = tipLens[wingIdx] * S
+		local yawUp    = (side == 1) and -90 or 90
+		local xTipBase = 1.62 * S + bladeLen + tipLen * 0.5
+
 		return {
-			{ partType = "Cylinder", size = V(0.19, 0.24, 0.24) * S, color = PALETTE.GUN_STEEL,  mat = Enum.Material.Metal, relCF = C(0.05 * S, 0, 0) * angles(0, 90, 0) },
-			{ partType = "Normal",   size = V(0.74, 0.13, 0.15) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0.43 * S, 0, 0) },
-			{ partType = "Wedge",    size = V(0.20, 0.28, 0.94) * S, color = PALETTE.RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(0.94 * S, 0.08 * S, 0) * angles(0, -90, 0) },
-			{ partType = "Normal",   size = V(0.98, 0.12, 0.13) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(1.24 * S, -0.04 * S, 0) },
-			{ partType = "Normal",   size = V(0.44, 0.24, 0.15) * S, color = PALETTE.GUN_STEEL,  mat = Enum.Material.Metal, relCF = C(1.70 * S, 0.01 * S, 0) },
-			{ partType = "Normal",   size = V(2.60, 0.30, 0.07) * S, color = PALETTE.GOLD_WING,  mat = Enum.Material.Neon, relCF = C(3.00 * S, 0.01 * S, 0), tag = "wingNeon" },
-			{ partType = "Wedge",    size = V(0.07, 0.30, 1.35) * S, color = PALETTE.GOLD_WING,  mat = Enum.Material.Neon, relCF = C(4.975 * S, 0.01 * S, 0) * angles(0, -90, 0), tag = "wingNeon" },
+			-- Articulacao cilindrica na mochila
+			{ partType = "Cylinder", size = V(0.19, 0.24, 0.24) * S, color = PALETTE.GUN_STEEL,  mat = Enum.Material.Metal,         relCF = C(side * 0.06 * S, 0, 0) * angles(0, 90, 0) },
+			-- Haste estrutural superior blindada em vermelho (slope para fora!)
+			{ partType = "Wedge",    size = V(0.18, 0.26, 0.98) * S, color = PALETTE.RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(side * 0.88 * S, 0.08 * S, 0) * angles(0, yawUp, 0) },
+			-- Longarina inferior escura
+			{ partType = "Normal",   size = V(1.10, 0.12, 0.13) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(side * 0.92 * S, -0.05 * S, 0) },
+			-- Bocal emissor da lamina energetica
+			{ partType = "Normal",   size = V(0.40, 0.28, 0.16) * S, color = PALETTE.GUN_STEEL,  mat = Enum.Material.Metal,         relCF = C(side * 1.54 * S, 0.01 * S, 0) },
+			-- Lamina principal luminosa Neon (muda de cor conforme movimento/enrage!)
+			{ partType = "Normal",   size = V(bladeLen, 0.34 * S, 0.08 * S), color = PALETTE.GOLD_WING, mat = Enum.Material.Neon, relCF = C(side * (1.62 * S + bladeLen * 0.5), 0.01 * S, 0), tag = "wingNeon" },
+			-- Ponta dupla chanfrada simetrica (lanca geometrica limpa — zero bloco reto!)
+			{ partType = "Wedge",    size = V(0.08 * S, 0.17 * S, tipLen), color = PALETTE.GOLD_WING, mat = Enum.Material.Neon, relCF = C(side * xTipBase, 0.095 * S, 0) * angles(0, yawUp, 0), tag = "wingNeon" },
+			{ partType = "Wedge",    size = V(0.08 * S, 0.17 * S, tipLen), color = PALETTE.GOLD_WING, mat = Enum.Material.Neon, relCF = C(side * xTipBase, -0.075 * S, 0) * angles(0, yawUp, 180), tag = "wingNeon" },
 		}
 	end
 
-	-- ombreira em camadas; side = -1 (esquerdo) / 1 (direito) aponta para fora
-	local function getPauldronSpecs(side, big)
-		local k = big and 1.12 or 1
+	-- Braco DIREITO padrao V2 (esguio, vermelho, mao de 5 dedos para armas)
+	local function getV2RightUpperArmSpecs()
 		return {
-			{ partType = "Normal", size = V(0.76, 0.13, 0.74) * S * k, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(side * 0.14 * S, 0.25 * S, 0) * angles(0, 0, -15 * side) },
-			{ partType = "Normal", size = V(0.64, 0.10, 0.66) * S * k, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(side * 0.24 * S, 0.13 * S, 0) * angles(0, 0, -27 * side) },
-			{ partType = "Normal", size = V(0.72, 0.04, 0.07) * S * k, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(side * 0.14 * S, 0.32 * S, -0.35 * S * k) * angles(0, 0, -15 * side) },
+			{ partType = "Ball",     size = V(0.44, 0.44, 0.44) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = ID_CF },
+			-- Ombreira chanfrada para fora (UP+RIGHT = angles(0, -90, 0))
+			{ partType = "Wedge",    size = V(0.62, 0.34, 0.56) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.16 * S, 0.06 * S, 0) * angles(0, -90, 0) },
+			{ partType = "Normal",   size = V(0.44, 0.72, 0.46) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.50 * S, 0) },
+			{ partType = "Normal",   size = V(0.18, 0.54, 0.22) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, -0.52 * S, -0.18 * S) },
+			{ partType = "Cylinder", size = V(0.38, 0.28, 0.28) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, -V2_UPPER_ARM_LEN, 0) },
 		}
 	end
 
-	local function getV2UpperArmSpecs(isKnuckle, side)
-		local list
-		if isKnuckle then
-			list = {
-				{ partType = "Ball",     size = V(0.48, 0.48, 0.48) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0, 0) },
-				{ partType = "Wedge",    size = V(0.68, 0.42, 0.66) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(-0.04 * S, -0.08 * S, 0) * angles(0, 0, -18) },
-				{ partType = "Normal",   size = V(0.50, 0.76, 0.52) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.50 * S, 0) },
-				{ partType = "Normal",   size = V(0.22, 0.56, 0.26) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(-0.18 * S, -0.54 * S, -0.14 * S) },
-				{ partType = "Cylinder", size = V(0.40, 0.30, 0.30) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -V2_UPPER_ARM_LEN, 0) },
-			}
-		else
-			list = {
-				{ partType = "Ball",     size = V(0.44, 0.44, 0.44) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0, 0) },
-				{ partType = "Wedge",    size = V(0.60, 0.36, 0.60) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.10 * S, 0) * angles(0, 0, 16) },
-				{ partType = "Normal",   size = V(0.46, 0.74, 0.48) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.50 * S, 0) },
-				{ partType = "Normal",   size = V(0.20, 0.56, 0.24) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.54 * S, -0.20 * S) },
-				{ partType = "Cylinder", size = V(0.36, 0.28, 0.28) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -V2_UPPER_ARM_LEN, 0) },
-			}
-		end
-		return append(list, getPauldronSpecs(side, isKnuckle))
-	end
-
-	local function getV2ForearmSpecs(isKnuckle)
-		if isKnuckle then
-			return {
-				{ partType = "Ball",     size = V(0.36, 0.36, 0.36) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0, 0) },
-				{ partType = "Normal",   size = V(0.60, 0.88, 0.62) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.48 * S, 0) },
-				{ partType = "Normal",   size = V(0.64, 0.32, 0.66) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.78 * S, -0.02 * S) },
-				{ partType = "Normal",   size = V(0.26, 0.42, 0.14) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.44 * S, -0.28 * S) },
-				{ partType = "Cylinder", size = V(0.34, 0.12, 0.12) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon, relCF = C(0, -0.44 * S, -0.32 * S) * angles(0, 0, 90), tag = "knuckleShell" },
-				{ partType = "Cylinder", size = V(0.56, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(-0.14 * S, -0.18 * S, 0.38 * S) * angles(52, 0, 0) * angles(0, 0, 90), tag = "knPiston" },
-				{ partType = "Cylinder", size = V(0.56, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0.14 * S, -0.18 * S, 0.38 * S) * angles(52, 0, 0) * angles(0, 0, 90), tag = "knPiston" },
-				{ partType = "Cylinder", size = V(0.12, 0.12, 0.12) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(-0.14 * S, -0.02 * S, 0.56 * S) * angles(52, 0, 0) * angles(0, 0, 90) },
-				{ partType = "Cylinder", size = V(0.12, 0.12, 0.12) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = C(0.14 * S, -0.02 * S, 0.56 * S) * angles(52, 0, 0) * angles(0, 0, 90) },
-				-- grade de ventilacao traseira (solta vapor/brilho apos o soco)
-				{ partType = "Normal",   size = V(0.40, 0.30, 0.05) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.42 * S, 0.34 * S) },
-				{ partType = "Normal",   size = V(0.30, 0.04, 0.06) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon, relCF = C(0, -0.42 * S, 0.37 * S), tag = "knuckleShell" },
-			}
-		end
+	local function getV2RightForearmSpecs()
 		return {
-			{ partType = "Ball",     size = V(0.30, 0.30, 0.30) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0, 0) },
-			{ partType = "Normal",   size = V(0.44, 0.80, 0.46) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.48 * S, 0) },
-			{ partType = "Normal",   size = V(0.48, 0.22, 0.50) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.84 * S, 0) },
-			{ partType = "Cylinder", size = V(0.48, 0.15, 0.15) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -0.46 * S, 0.22 * S) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.30, 0.04, 0.05) * S, color = PALETTE.YELLOW_NEON, mat = Enum.Material.Neon, relCF = C(0, -0.84 * S, -0.27 * S), tag = "accent" },
+			{ partType = "Ball",     size = V(0.32, 0.32, 0.32) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal,         relCF = ID_CF },
+			{ partType = "Normal",   size = V(0.44, 0.78, 0.46) * S, color = PALETTE.RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.46 * S, 0) },
+			{ partType = "Wedge",    size = V(0.42, 0.52, 0.14) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0.22 * S, -0.36 * S, 0) * angles(0, -90, 180) },
+			{ partType = "Normal",   size = V(0.46, 0.20, 0.48) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal,         relCF = C(0, -0.84 * S, 0) },
+			{ partType = "Cylinder", size = V(0.50, 0.13, 0.13) * S, color = PALETTE.GUN_STEEL,  mat = Enum.Material.Metal,         relCF = C(0, -0.46 * S, 0.22 * S) * angles(0, 0, 90) },
 		}
 	end
 
-	local function getV2HandSpecs(isKnuckle)
-		if isKnuckle then
-			return {
-				{ partType = "Normal",   size = V(0.52, 0.38, 0.54) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.18 * S, 0) },
-				{ partType = "Normal",   size = V(0.58, 0.24, 0.58) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -0.34 * S, -0.02 * S) },
-				{ partType = "Cylinder", size = V(0.34, 0.16, 0.16) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(-0.15 * S, -0.34 * S, -0.32 * S) * angles(0, 90, 0) },
-				{ partType = "Cylinder", size = V(0.34, 0.16, 0.16) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0.15 * S, -0.34 * S, -0.32 * S) * angles(0, 90, 0) },
-				{ partType = "Normal",   size = V(0.24, 0.12, 0.10) * S, color = PALETTE.KNUCKLE_BLAST, mat = Enum.Material.Neon, relCF = C(0, -0.34 * S, -0.38 * S), tag = "knuckleGlow" },
-				{ partType = "Wedge",    size = V(0.13, 0.44, 0.22) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(-0.18 * S, -0.60 * S, -0.08 * S) * angles(165, 0, 0), tag = "knPlate" },
-				{ partType = "Wedge",    size = V(0.14, 0.48, 0.22) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -0.62 * S, -0.10 * S) * angles(165, 0, 0), tag = "knPlate" },
-				{ partType = "Wedge",    size = V(0.13, 0.44, 0.22) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0.18 * S, -0.60 * S, -0.08 * S) * angles(165, 0, 0), tag = "knPlate" },
-				{ partType = "Wedge",    size = V(0.14, 0.34, 0.18) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0.28 * S, -0.42 * S, -0.14 * S) * angles(140, 0, -24) },
-			}
-		end
+	local function getV2RightHandSpecs()
 		return {
-			{ partType = "Normal", size = V(0.38, 0.36, 0.42) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.18 * S, 0) },
-			{ partType = "Normal", size = V(0.44, 0.22, 0.46) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.35 * S, -0.02 * S) },
-			{ partType = "Normal", size = V(0.18, 0.28, 0.20) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0.12 * S, -0.43 * S, -0.06 * S) },
+			{ partType = "Normal", size = V(0.38, 0.34, 0.40) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal,         relCF = C(0, -0.17 * S, 0) },
+			{ partType = "Normal", size = V(0.42, 0.20, 0.44) * S, color = PALETTE.RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.34 * S, -0.02 * S) },
+			{ partType = "Normal", size = V(0.18, 0.26, 0.20) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(-0.14 * S, -0.42 * S, -0.06 * S) * angles(-14, 0, 14) },
+			{ partType = "Normal", size = V(0.16, 0.28, 0.18) * S, color = PALETTE.GUN_STEEL,  mat = Enum.Material.Metal,         relCF = C(0.08 * S, -0.44 * S, -0.06 * S) },
 		}
 	end
 
-	local function getV2ThighSpecs()
+	-- Braco ESQUERDO Modo 1-4: KNUCKLEBLASTER (vermelho mais escuro, escapamentos duplos, cartuchos, garras com parafusos!)
+	local function getKnuckleUpperArmSpecs()
 		return {
-			{ partType = "Ball",     size = V(0.45, 0.45, 0.45) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0, 0) },
-			{ partType = "Normal",   size = V(0.64, 0.96, 0.64) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.56 * S, 0) },
-			{ partType = "Wedge",    size = V(0.56, 0.40, 0.24) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.42 * S, -0.35 * S) * angles(8, 0, 0) },
-			{ partType = "Normal",   size = V(0.18, 0.62, 0.11) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.60 * S, -0.31 * S) },
-			{ partType = "Cylinder", size = V(0.40, 0.32, 0.32) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -V2_THIGH_LEN, 0) },
-			-- placa superior em camada + costura em anel
-			{ partType = "Normal",   size = V(0.70, 0.26, 0.70) * S, color = PALETTE.DEEP_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.24 * S, 0) },
-			{ partType = "Normal",   size = V(0.66, 0.03, 0.66) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.40 * S, 0) },
+			{ partType = "Ball",     size = V(0.50, 0.50, 0.50) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal,         relCF = ID_CF },
+			-- Ombreira pesada em 2 camadas assentada rente ao ombro (-X)
+			{ partType = "Wedge",    size = V(0.70, 0.36, 0.58) * S, color = PALETTE.KB_RED,     mat = Enum.Material.SmoothPlastic, relCF = C(-0.18 * S, 0.00 * S, 0) * angles(0, 90, 0) },
+			{ partType = "Normal",   size = V(0.62, 0.22, 0.62) * S, color = PALETTE.KB_DEEP,    mat = Enum.Material.SmoothPlastic, relCF = C(-0.08 * S, -0.22 * S, 0) },
+			{ partType = "Normal",   size = V(0.52, 0.72, 0.54) * S, color = PALETTE.KB_RED,     mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.52 * S, 0) },
+			{ partType = "Cylinder", size = V(0.58, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL,  mat = Enum.Material.Metal,         relCF = C(-0.26 * S, -0.56 * S, -0.10 * S) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.44, 0.34, 0.34) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal,         relCF = C(0, -V2_UPPER_ARM_LEN, 0) },
 		}
 	end
 
-	local function getV2ShinSpecs()
+	local function getKnuckleForearmSpecs()
 		return {
-			{ partType = "Ball",     size = V(0.35, 0.35, 0.35) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, 0, 0) },
-			{ partType = "Normal",   size = V(0.54, 0.98, 0.54) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.56 * S, 0) },
-			{ partType = "Wedge",    size = V(0.44, 0.50, 0.30) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.14 * S, -0.28 * S) * angles(-14, 0, 0) },
-			{ partType = "Normal",   size = V(0.16, 0.72, 0.11) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.62 * S, -0.25 * S) },
-			{ partType = "Cylinder", size = V(0.62, 0.15, 0.15) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -0.54 * S, 0.28 * S) * angles(0, 0, 90) },
-			{ partType = "Cylinder", size = V(0.30, 0.26, 0.26) * S, color = PALETTE.GUN_STEEL, mat = Enum.Material.Metal, relCF = C(0, -V2_SHIN_LEN, 0) },
-			-- joelheira em camadas + manguito do tornozelo
-			{ partType = "Normal",   size = V(0.50, 0.30, 0.18) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.02 * S, -0.32 * S) * angles(-10, 0, 0) },
-			{ partType = "Normal",   size = V(0.54, 0.05, 0.20) * S, color = PALETTE.SILVER_TRIM, mat = Enum.Material.Metal, relCF = C(0, -0.19 * S, -0.34 * S) * angles(-10, 0, 0) },
-			{ partType = "Normal",   size = V(0.60, 0.10, 0.60) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.99 * S, 0) },
+			{ partType = "Ball",     size = V(0.40, 0.40, 0.40) * S, color = PALETTE.DARK_METAL,    mat = Enum.Material.Metal,         relCF = ID_CF },
+			-- Blindagem robusta do antebraco
+			{ partType = "Normal",   size = V(0.64, 0.90, 0.64) * S, color = PALETTE.KB_RED,        mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.48 * S, 0) },
+			{ partType = "Normal",   size = V(0.68, 0.30, 0.68) * S, color = PALETTE.KB_DEEP,       mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.80 * S, -0.02 * S) },
+			-- Pistao hidraulico prateado exposto na lateral externa
+			{ partType = "Cylinder", size = V(0.76, 0.12, 0.12) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.Metal,         relCF = C(-0.34 * S, -0.50 * S, -0.04 * S) * angles(0, 0, 90) },
+			-- Camara aberta com 2 cartuchos de escopeta visiveis + brilho laranja
+			{ partType = "Normal",   size = V(0.32, 0.42, 0.14) * S, color = PALETTE.BLACK_TRIM,    mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.46 * S, -0.30 * S) },
+			{ partType = "Cylinder", size = V(0.28, 0.11, 0.11) * S, color = PALETTE.SHELL_RED,     mat = Enum.Material.Neon,          relCF = C(-0.08 * S, -0.46 * S, -0.35 * S) * angles(0, 0, 90), tag = "knuckleShell" },
+			{ partType = "Cylinder", size = V(0.28, 0.11, 0.11) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon,         relCF = C(0.08 * S, -0.46 * S, -0.35 * S) * angles(0, 0, 90), tag = "knuckleShell" },
+			-- Escapamentos duplos gigantes inclinados no cotovelo + anel de fixacao!
+			{ partType = "Cylinder", size = V(0.76, 0.19, 0.19) * S, color = PALETTE.GUN_STEEL,     mat = Enum.Material.Metal,         relCF = C(-0.16 * S, -0.10 * S, 0.44 * S) * angles(42, 0, 0) },
+			{ partType = "Cylinder", size = V(0.76, 0.19, 0.19) * S, color = PALETTE.GUN_STEEL,     mat = Enum.Material.Metal,         relCF = C(0.16 * S, -0.10 * S, 0.44 * S) * angles(42, 0, 0) },
+			{ partType = "Cylinder", size = V(0.16, 0.13, 0.13) * S, color = PALETTE.BLACK_TRIM,    mat = Enum.Material.Metal,         relCF = C(-0.16 * S, 0.14 * S, 0.68 * S) * angles(42, 0, 0) },
+			{ partType = "Cylinder", size = V(0.16, 0.13, 0.13) * S, color = PALETTE.BLACK_TRIM,    mat = Enum.Material.Metal,         relCF = C(0.16 * S, 0.14 * S, 0.68 * S) * angles(42, 0, 0) },
+		}
+	end
+
+	local function getKnuckleHandSpecs()
+		return {
+			{ partType = "Normal",   size = V(0.56, 0.36, 0.56) * S, color = PALETTE.DARK_METAL,    mat = Enum.Material.Metal, relCF = C(0, -0.18 * S, 0) },
+			-- Suporte metalico cinza com 4 parafusos sobre o dorso da mao
+			{ partType = "Normal",   size = V(0.62, 0.24, 0.60) * S, color = PALETTE.GUN_STEEL,     mat = Enum.Material.Metal, relCF = C(0, -0.34 * S, -0.02 * S) },
+			{ partType = "Cylinder", size = V(0.08, 0.09, 0.09) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.Metal, relCF = C(-0.22 * S, -0.26 * S, -0.32 * S) * angles(0, 90, 0) },
+			{ partType = "Cylinder", size = V(0.08, 0.09, 0.09) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.Metal, relCF = C(0.22 * S, -0.26 * S, -0.32 * S) * angles(0, 90, 0) },
+			-- Dois canos de escopeta nos nos dos dedos + nucleo incandescente
+			{ partType = "Cylinder", size = V(0.32, 0.18, 0.18) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.Metal, relCF = C(-0.15 * S, -0.34 * S, -0.34 * S) * angles(0, 90, 0) },
+			{ partType = "Cylinder", size = V(0.32, 0.18, 0.18) * S, color = PALETTE.SILVER_TRIM,   mat = Enum.Material.Metal, relCF = C(0.15 * S, -0.34 * S, -0.34 * S) * angles(0, 90, 0) },
+			{ partType = "Normal",   size = V(0.26, 0.12, 0.09) * S, color = PALETTE.KNUCKLE_BLAST, mat = Enum.Material.Neon,  relCF = C(0, -0.34 * S, -0.40 * S), tag = "knuckleGlow" },
+			-- 3 dedos grossos em garra voltados para frente (DN+FWD = angles(0, 0, 180) — CORRIGIDO!)
+			{ partType = "Wedge",    size = V(0.15, 0.44, 0.22) * S, color = PALETTE.GUN_STEEL,     mat = Enum.Material.Metal, relCF = C(-0.19 * S, -0.58 * S, -0.06 * S) * angles(0, 0, 180) },
+			{ partType = "Wedge",    size = V(0.16, 0.48, 0.22) * S, color = PALETTE.GUN_STEEL,     mat = Enum.Material.Metal, relCF = C(0, -0.60 * S, -0.08 * S) * angles(0, 0, 180) },
+			{ partType = "Wedge",    size = V(0.15, 0.44, 0.22) * S, color = PALETTE.GUN_STEEL,     mat = Enum.Material.Metal, relCF = C(0.19 * S, -0.58 * S, -0.06 * S) * angles(0, 0, 180) },
+			-- Polegar pesado lateral
+			{ partType = "Wedge",    size = V(0.15, 0.34, 0.18) * S, color = PALETTE.DARK_METAL,    mat = Enum.Material.Metal, relCF = C(0.29 * S, -0.42 * S, -0.14 * S) * angles(12, 0, 154) },
+		}
+	end
+
+	-- Braco ESQUERDO Modo 4-4: WHIPLASH (verde-oliva Sentry + bobinas de cabo + arponete na palma!)
+	local function getWhiplashUpperArmSpecs()
+		return {
+			{ partType = "Ball",     size = V(0.42, 0.42, 0.42) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = ID_CF },
+			{ partType = "Wedge",    size = V(0.56, 0.32, 0.48) * S, color = PALETTE.WHIPLASH_GREEN, mat = Enum.Material.SmoothPlastic, relCF = C(-0.14 * S, 0.06 * S, 0) * angles(0, 90, 0) },
+			{ partType = "Normal",   size = V(0.40, 0.72, 0.42) * S, color = PALETTE.WHIPLASH_GREEN, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.50 * S, 0) },
+			{ partType = "Normal",   size = V(0.18, 0.56, 0.20) * S, color = PALETTE.WHIPLASH_DARK,  mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.52 * S, -0.16 * S) },
+			{ partType = "Cylinder", size = V(0.36, 0.28, 0.28) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, -V2_UPPER_ARM_LEN, 0) },
+		}
+	end
+
+	local function getWhiplashForearmSpecs()
+		return {
+			{ partType = "Ball",     size = V(0.34, 0.34, 0.34) * S, color = PALETTE.WHIPLASH_DARK,  mat = Enum.Material.Metal,         relCF = ID_CF },
+			{ partType = "Normal",   size = V(0.38, 0.80, 0.38) * S, color = PALETTE.WHIPLASH_GREEN, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.46 * S, 0) },
+			-- Bobinas de cabo de aco enroladas visiveis ao redor do antebraco
+			{ partType = "Cylinder", size = V(0.11, 0.49, 0.49) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -0.26 * S, 0) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.11, 0.49, 0.49) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(0, -0.46 * S, 0) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.11, 0.49, 0.49) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -0.66 * S, 0) * angles(0, 0, 90) },
+			{ partType = "Normal",   size = V(0.44, 0.18, 0.44) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, -0.84 * S, 0) },
+		}
+	end
+
+	local function getWhiplashHandSpecs()
+		return {
+			{ partType = "Normal",   size = V(0.38, 0.30, 0.38) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(0, -0.16 * S, 0) },
+			{ partType = "Normal",   size = V(0.40, 0.16, 0.42) * S, color = PALETTE.WHIPLASH_GREEN, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.32 * S, 0) },
+			-- Arponete / lanca do Whiplash acoplado na palma (esconde quando atirado!)
+			{ partType = "Wedge",    size = V(0.10, 0.48, 0.24) * S, color = PALETTE.WHIPLASH_TIP,   mat = Enum.Material.Neon,          relCF = C(0, -0.58 * S, -0.09 * S) * angles(0, 0, 180), tag = "whiplashTip" },
+			{ partType = "Wedge",    size = V(0.10, 0.48, 0.24) * S, color = PALETTE.WHIPLASH_TIP,   mat = Enum.Material.Neon,          relCF = C(0, -0.58 * S, 0.09 * S) * angles(180, 0, 0), tag = "whiplashTip" },
+		}
+	end
+
+	-- Pernas espelhadas explicitamente por `side` (-1 esquerda, +1 direita)
+	local function getV2ThighSpecs(side)
+		local yawOut = (side == 1) and -90 or 90
+		return {
+			{ partType = "Ball",     size = V(0.46, 0.46, 0.46) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = ID_CF },
+			{ partType = "Normal",   size = V(0.60, 0.94, 0.62) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.56 * S, 0) },
+			-- Placa frontal chanfrada para baixo-frente (DN+FWD corrigido!)
+			{ partType = "Wedge",    size = V(0.52, 0.56, 0.20) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.46 * S, -0.34 * S) * angles(0, 0, 180) },
+			-- Asa/aleta lateral externa da coxa
+			{ partType = "Wedge",    size = V(0.48, 0.66, 0.16) * S, color = PALETTE.DEEP_RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(side * 0.34 * S, -0.48 * S, 0) * angles(0, yawOut, 0) },
+			{ partType = "Normal",   size = V(0.16, 0.64, 0.09) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.60 * S, -0.31 * S) },
+			{ partType = "Cylinder", size = V(0.42, 0.32, 0.32) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, -V2_THIGH_LEN, 0) },
+		}
+	end
+
+	local function getV2ShinSpecs(side)
+		local yawOut = (side == 1) and -90 or 90
+		return {
+			{ partType = "Ball",     size = V(0.36, 0.36, 0.36) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = ID_CF },
+			{ partType = "Normal",   size = V(0.50, 0.96, 0.52) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.56 * S, 0) },
+			-- Joelheira angular (slope UP+FWD + bico inferior DN+FWD!)
+			{ partType = "Wedge",    size = V(0.42, 0.36, 0.24) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, 0.04 * S, -0.28 * S) * angles(0, 0, 0) },
+			{ partType = "Wedge",    size = V(0.40, 0.30, 0.22) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.24 * S, -0.28 * S) * angles(0, 0, 180) },
+			-- Protecao lateral externa da panturrilha
+			{ partType = "Wedge",    size = V(0.38, 0.60, 0.14) * S, color = PALETTE.DEEP_RED_ARMOR,  mat = Enum.Material.SmoothPlastic, relCF = C(side * 0.28 * S, -0.54 * S, 0.04 * S) * angles(0, yawOut, 180) },
+			-- Faixa preta central + pistao amortecedor traseiro da panturrilha
+			{ partType = "Normal",   size = V(0.14, 0.68, 0.09) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.62 * S, -0.26 * S) },
+			{ partType = "Cylinder", size = V(0.68, 0.14, 0.14) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, -0.50 * S, 0.28 * S) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.32, 0.26, 0.26) * S, color = PALETTE.GUN_STEEL,       mat = Enum.Material.Metal,         relCF = C(0, -V2_SHIN_LEN, 0) },
 		}
 	end
 
 	local function getV2FootSpecs()
+		-- Bota sem dedos (toe-less) oficial de V1/V2 com sola reta em -0.38 * S e espora traseira
 		return {
-			{ partType = "Normal", size = V(0.42, 0.20, 0.52) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.10 * S, -0.06 * S) },
-			{ partType = "Normal", size = V(0.48, 0.18, 0.74) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.25 * S, -0.18 * S) },
-			{ partType = "Wedge",  size = V(0.44, 0.18, 0.38) * S, color = PALETTE.RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.24 * S, -0.58 * S) },
-			{ partType = "Normal", size = V(0.42, 0.08, 0.76) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.34 * S, -0.26 * S) },
-			{ partType = "Normal", size = V(0.32, 0.20, 0.30) * S, color = PALETTE.DARK_METAL, mat = Enum.Material.Metal, relCF = C(0, -0.23 * S, 0.22 * S) * angles(20, 0, 0) },
+			{ partType = "Normal", size = V(0.40, 0.20, 0.48) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, -0.10 * S, -0.04 * S) },
+			{ partType = "Normal", size = V(0.44, 0.14, 0.44) * S, color = PALETTE.RED_ARMOR,       mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.24 * S, -0.10 * S) },
+			-- Bico chanfrado em cunha sem dedos (UP+FWD = angles(0, 0, 0))
+			{ partType = "Wedge",  size = V(0.42, 0.22, 0.56) * S, color = PALETTE.LIGHT_RED_ARMOR, mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.21 * S, -0.54 * S) },
+			-- Sola escura reta rente ao chao (-0.34 - 0.04 = -0.38 * S)
+			{ partType = "Normal", size = V(0.42, 0.08, 0.84) * S, color = PALETTE.BLACK_TRIM,      mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.34 * S, -0.28 * S) },
+			-- Espora estabilizadora de calcanhar
+			{ partType = "Wedge",  size = V(0.28, 0.22, 0.34) * S, color = PALETTE.DARK_METAL,      mat = Enum.Material.Metal,         relCF = C(0, -0.23 * S, 0.28 * S) * angles(0, 180, 0) },
 		}
 	end
 
-	-- Piercer: cano longo com freio de boca, aletas de resfriamento, tambor giratorio e faixa de calor/carga
+	-------------------------------------------------------------------
+	-- BLUEPRINTS DO ARSENAL (4 ARMAS ESCULPIDAS — EIXO -Y = CANO, -Z = TOPO)
+	-------------------------------------------------------------------
 	local function getPiercerGunSpecs()
-		local drumBase = C(0, -0.54 * S, -0.28 * S) * angles(0, 0, 90)
-		local list = {
-			{ partType = "Normal",   size = V(0.19, 0.25, 0.50) * S, color = PALETTE.BLACK_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.24 * S, 0.04 * S) * angles(-16, 0, 0) },
-			{ partType = "Normal",   size = V(0.22, 0.28, 0.10) * S, color = PALETTE.SILVER_TRIM,  mat = Enum.Material.Metal,         relCF = C(0, -0.16 * S, 0.28 * S) * angles(-16, 0, 0) },
-			{ partType = "Normal",   size = V(0.23, 0.60, 0.21) * S, color = PALETTE.DARK_METAL,   mat = Enum.Material.Metal,         relCF = C(0, -0.46 * S, -0.14 * S) },
-			{ partType = "Cylinder", size = V(0.34, 0.32, 0.32) * S, color = PALETTE.GUN_STEEL,    mat = Enum.Material.Metal,         relCF = drumBase, spinBase = drumBase, spinLocal = ID_CF },
-			{ partType = "Normal",   size = V(0.23, 0.96, 0.25) * S, color = PALETTE.GUN_STEEL,    mat = Enum.Material.Metal,         relCF = C(0, -1.16 * S, -0.29 * S) },
-			{ partType = "Normal",   size = V(0.17, 0.92, 0.10) * S, color = PALETTE.RED_ARMOR,    mat = Enum.Material.SmoothPlastic, relCF = C(0, -1.14 * S, -0.44 * S) },
-			{ partType = "Normal",   size = V(0.16, 0.70, 0.13) * S, color = PALETTE.BLACK_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(0, -1.06 * S, -0.14 * S) },
-			{ partType = "Normal",   size = V(0.20, 0.14, 0.21) * S, color = PALETTE.BLACK_TRIM,   mat = Enum.Material.Metal,         relCF = C(0, -1.66 * S, -0.29 * S) },
-			{ partType = "Cylinder", size = V(0.05, 0.25, 0.25) * S, color = PALETTE.SILVER_TRIM,  mat = Enum.Material.Metal,         relCF = C(0, -1.58 * S, -0.29 * S) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.31, 0.045, 0.33) * S, color = PALETTE.DARK_METAL,  mat = Enum.Material.Metal,         relCF = C(0, -0.76 * S, -0.29 * S) },
-			{ partType = "Normal",   size = V(0.31, 0.045, 0.33) * S, color = PALETTE.DARK_METAL,  mat = Enum.Material.Metal,         relCF = C(0, -0.86 * S, -0.29 * S) },
-			{ partType = "Normal",   size = V(0.31, 0.045, 0.33) * S, color = PALETTE.DARK_METAL,  mat = Enum.Material.Metal,         relCF = C(0, -0.96 * S, -0.29 * S) },
-			{ partType = "Normal",   size = V(0.26, 0.60, 0.06) * S, color = PALETTE.PIERCER_BLUE, mat = Enum.Material.Neon,          relCF = C(0, -1.22 * S, -0.29 * S), gunNeon = true, tag = "heat", hot = EXTRA.PIERCER_HOT },
-			{ partType = "Normal",   size = V(0.15, 0.05, 0.12) * S, color = PALETTE.PIERCER_BLUE, mat = Enum.Material.Neon,          relCF = C(0, -0.17 * S, -0.34 * S), gunNeon = true, tag = "heat", hot = EXTRA.PIERCER_HOT },
-			{ partType = "Normal",   size = V(0.05, 0.12, 0.09) * S, color = PALETTE.SILVER_TRIM,  mat = Enum.Material.Metal,         relCF = C(0, -1.56 * S, -0.46 * S) },
+		return {
+			{ partType = "Normal",   size = V(0.18, 0.26, 0.50) * S, color = PALETTE.BLACK_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.22 * S, 0.08 * S) * angles(-16, 0, 0) },
+			{ partType = "Normal",   size = V(0.21, 0.26, 0.10) * S, color = PALETTE.SILVER_TRIM,  mat = Enum.Material.Metal,         relCF = C(0, -0.14 * S, 0.34 * S) * angles(-16, 0, 0) },
+			{ partType = "Normal",   size = V(0.22, 0.64, 0.24) * S, color = PALETTE.DARK_METAL,   mat = Enum.Material.Metal,         relCF = C(0, -0.46 * S, -0.16 * S) },
+			{ partType = "Normal",   size = V(0.14, 0.18, 0.16) * S, color = PALETTE.SILVER_TRIM,  mat = Enum.Material.Metal,         relCF = C(0, -0.16 * S, -0.32 * S) * angles(24, 0, 0) },
+			{ partType = "Cylinder", size = V(0.34, 0.32, 0.32) * S, color = PALETTE.GUN_STEEL,    mat = Enum.Material.Metal,         relCF = C(0, -0.58 * S, -0.28 * S) * angles(0, 0, 90) },
+			{ partType = "Normal",   size = V(0.24, 0.98, 0.28) * S, color = PALETTE.GUN_STEEL,    mat = Enum.Material.Metal,         relCF = C(0, -1.20 * S, -0.30 * S) },
+			{ partType = "Normal",   size = V(0.17, 0.92, 0.11) * S, color = PALETTE.RED_ARMOR,    mat = Enum.Material.SmoothPlastic, relCF = C(0, -1.18 * S, -0.46 * S) },
+			{ partType = "Normal",   size = V(0.15, 0.78, 0.14) * S, color = PALETTE.BLACK_TRIM,   mat = Enum.Material.SmoothPlastic, relCF = C(0, -1.12 * S, -0.12 * S) },
+			{ partType = "Cylinder", size = V(0.18, 0.19, 0.19) * S, color = PALETTE.BLACK_TRIM,   mat = Enum.Material.Metal,         relCF = C(0, -1.72 * S, -0.30 * S) * angles(0, 0, 90) },
+			{ partType = "Normal",   size = V(0.27, 0.76, 0.06) * S, color = PALETTE.PIERCER_BLUE, mat = Enum.Material.Neon,          relCF = C(0, -1.20 * S, -0.30 * S) },
+			{ partType = "Normal",   size = V(0.16, 0.06, 0.10) * S, color = PALETTE.PIERCER_CORE, mat = Enum.Material.Neon,          relCF = C(0, -0.26 * S, -0.36 * S) },
 		}
-		for i = 0, 2 do
-			local loc = angles(i * 120, 0, 0) * C(0, 0.165 * S, 0)
-			list[#list + 1] = { partType = "Normal", size = V(0.30, 0.05, 0.08) * S, color = PALETTE.BLACK_TRIM, mat = Enum.Material.Metal, relCF = drumBase * loc, spinBase = drumBase, spinLocal = loc }
-		end
-		return list
 	end
 
-	-- Shotgun: canos duplos com cuffs, bomba animada, tubo inferior, slats de ventilacao e fios de calor
+	local function getMarksmanGunSpecs()
+		return {
+			{ partType = "Normal",   size = V(0.18, 0.26, 0.50) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.22 * S, 0.08 * S) * angles(-16, 0, 0) },
+			{ partType = "Normal",   size = V(0.21, 0.26, 0.10) * S, color = PALETTE.BRASS_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -0.14 * S, 0.34 * S) * angles(-16, 0, 0) },
+			{ partType = "Normal",   size = V(0.22, 0.64, 0.24) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(0, -0.46 * S, -0.16 * S) },
+			-- Cao dourado coin-flip
+			{ partType = "Normal",   size = V(0.14, 0.20, 0.18) * S, color = PALETTE.MARKSMAN_GOLD,  mat = Enum.Material.Metal,         relCF = C(0, -0.16 * S, -0.34 * S) * angles(28, 0, 0) },
+			{ partType = "Cylinder", size = V(0.36, 0.34, 0.34) * S, color = PALETTE.BRASS_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -0.58 * S, -0.28 * S) * angles(0, 0, 90) },
+			{ partType = "Normal",   size = V(0.24, 1.00, 0.26) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, -1.20 * S, -0.30 * S) },
+			{ partType = "Normal",   size = V(0.18, 0.90, 0.10) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.SmoothPlastic, relCF = C(0, -1.16 * S, -0.45 * S) },
+			{ partType = "Cylinder", size = V(0.18, 0.20, 0.20) * S, color = PALETTE.SILVER_TRIM,    mat = Enum.Material.Metal,         relCF = C(0, -1.74 * S, -0.30 * S) * angles(0, 0, 90) },
+			-- Trilho lateral verde-esmeralda neon
+			{ partType = "Normal",   size = V(0.27, 0.78, 0.06) * S, color = PALETTE.MARKSMAN_GREEN, mat = Enum.Material.Neon,          relCF = C(0, -1.20 * S, -0.30 * S) },
+			-- 3 pips dourados indicadores de moedas no topo
+			{ partType = "Normal",   size = V(0.08, 0.12, 0.06) * S, color = PALETTE.MARKSMAN_GOLD,  mat = Enum.Material.Neon,          relCF = C(0, -0.82 * S, -0.52 * S) },
+			{ partType = "Normal",   size = V(0.08, 0.12, 0.06) * S, color = PALETTE.MARKSMAN_GOLD,  mat = Enum.Material.Neon,          relCF = C(0, -1.04 * S, -0.52 * S) },
+			{ partType = "Normal",   size = V(0.08, 0.12, 0.06) * S, color = PALETTE.MARKSMAN_GOLD,  mat = Enum.Material.Neon,          relCF = C(0, -1.26 * S, -0.52 * S) },
+		}
+	end
+
 	local function getShotgunSpecs()
 		return {
-			{ partType = "Normal",   size = V(0.20, 0.26, 0.50) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.24 * S, 0.04 * S) * angles(-14, 0, 0) },
-			{ partType = "Normal",   size = V(0.32, 0.74, 0.36) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(0, -0.58 * S, -0.16 * S) },
-			{ partType = "Normal",   size = V(0.35, 0.42, 0.18) * S, color = PALETTE.RED_ARMOR,      mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.62 * S, -0.36 * S) },
-			{ partType = "Cylinder", size = V(0.96, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(-0.09 * S, -1.36 * S, -0.28 * S) * angles(0, 0, 90) },
-			{ partType = "Cylinder", size = V(0.96, 0.16, 0.16) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0.09 * S, -1.36 * S, -0.28 * S) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.28, 0.62, 0.16) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.SmoothPlastic, relCF = C(0, -1.24 * S, -0.12 * S), tag = "pump" },
-			{ partType = "Normal",   size = V(0.36, 0.50, 0.10) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon,          relCF = C(0, -1.20 * S, -0.28 * S), gunNeon = true, tag = "heat", hot = EXTRA.SHOTGUN_HOT },
-			{ partType = "Normal",   size = V(0.16, 0.10, 0.08) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon,          relCF = C(0, -0.32 * S, -0.40 * S), gunNeon = true, tag = "heat", hot = EXTRA.SHOTGUN_HOT },
-			{ partType = "Cylinder", size = V(0.10, 0.21, 0.21) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(-0.09 * S, -1.80 * S, -0.28 * S) * angles(0, 0, 90) },
-			{ partType = "Cylinder", size = V(0.10, 0.21, 0.21) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(0.09 * S, -1.80 * S, -0.28 * S) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.30, 0.05, 0.07) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -1.02 * S, -0.38 * S) },
-			{ partType = "Normal",   size = V(0.30, 0.05, 0.07) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -1.14 * S, -0.38 * S) },
-			{ partType = "Normal",   size = V(0.30, 0.05, 0.07) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -1.26 * S, -0.38 * S) },
-			{ partType = "Cylinder", size = V(0.80, 0.11, 0.11) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, -1.30 * S, -0.02 * S) * angles(0, 0, 90) },
-			{ partType = "Normal",   size = V(0.04, 0.60, 0.04) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon,          relCF = C(-0.09 * S, -1.50 * S, -0.37 * S), gunNeon = true, tag = "heat", hot = EXTRA.SHOTGUN_HOT },
-			{ partType = "Normal",   size = V(0.04, 0.60, 0.04) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon,          relCF = C(0.09 * S, -1.50 * S, -0.37 * S), gunNeon = true, tag = "heat", hot = EXTRA.SHOTGUN_HOT },
+			{ partType = "Normal",   size = V(0.20, 0.28, 0.50) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.22 * S, 0.06 * S) * angles(-14, 0, 0) },
+			{ partType = "Normal",   size = V(0.34, 0.78, 0.36) * S, color = PALETTE.DARK_METAL,     mat = Enum.Material.Metal,         relCF = C(0, -0.60 * S, -0.16 * S) },
+			{ partType = "Normal",   size = V(0.38, 0.44, 0.18) * S, color = PALETTE.RED_ARMOR,      mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.62 * S, -0.38 * S) },
+			-- Dois canos paralelos pesados de aco + anel de boca
+			{ partType = "Cylinder", size = V(1.06, 0.17, 0.17) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(-0.10 * S, -1.40 * S, -0.28 * S) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(1.06, 0.17, 0.17) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0.10 * S, -1.40 * S, -0.28 * S) * angles(0, 0, 90) },
+			{ partType = "Normal",   size = V(0.36, 0.12, 0.22) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.Metal,         relCF = C(0, -1.88 * S, -0.28 * S) },
+			-- Pump inferior com ranhuras + ponte de dissipacao
+			{ partType = "Normal",   size = V(0.30, 0.64, 0.16) * S, color = PALETTE.BLACK_TRIM,     mat = Enum.Material.SmoothPlastic, relCF = C(0, -1.24 * S, -0.10 * S) },
+			{ partType = "Normal",   size = V(0.28, 0.68, 0.08) * S, color = PALETTE.GUN_STEEL,      mat = Enum.Material.Metal,         relCF = C(0, -1.32 * S, -0.44 * S) },
+			-- Camara do nucleo ejetavel incandescente + indicador traseiro
+			{ partType = "Cylinder", size = V(0.58, 0.27, 0.27) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon,          relCF = C(0, -1.22 * S, -0.28 * S) * angles(0, 0, 90) },
+			{ partType = "Normal",   size = V(0.18, 0.12, 0.08) * S, color = PALETTE.SHOTGUN_ORANGE, mat = Enum.Material.Neon,          relCF = C(0, -0.32 * S, -0.44 * S) },
 		}
 	end
 
-	-------------------------------------------------------------------
-	-- ORBE DE CARGA DO PIERCER (pre-alocado em buildModel, estacionado em PARK_CF quando inativo)
-	-------------------------------------------------------------------
-	local function getChargeOrbSpecs()
+	local function getNailgunSpecs()
 		return {
-			{ partType = "Ball", size = V(0.30, 0.30, 0.30) * S, color = PALETTE.PIERCER_BLUE, mat = Enum.Material.Neon, relCF = ID_CF, trans = 0.35, tag = "orbShell", light = true, lightColor = PALETTE.PIERCER_BLUE },
-			{ partType = "Ball", size = V(0.16, 0.16, 0.16) * S, color = PALETTE.BEAM_CORE, mat = Enum.Material.Neon, relCF = ID_CF, tag = "orbCore" },
+			-- Corpo industrial pesado com empunhadura
+			{ partType = "Normal",   size = V(0.20, 0.28, 0.48) * S, color = PALETTE.BLACK_TRIM,  mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.20 * S, 0.08 * S) * angles(-12, 0, 0) },
+			{ partType = "Normal",   size = V(0.42, 0.84, 0.44) * S, color = PALETTE.DARK_METAL,  mat = Enum.Material.Metal,         relCF = C(0, -0.64 * S, -0.18 * S) },
+			{ partType = "Normal",   size = V(0.46, 0.62, 0.22) * S, color = PALETTE.RED_ARMOR,   mat = Enum.Material.SmoothPlastic, relCF = C(0, -0.68 * S, -0.42 * S) },
+			-- Conjunto rotativo de 3 canos + colar frontal
+			{ partType = "Cylinder", size = V(0.96, 0.13, 0.13) * S, color = PALETTE.GUN_STEEL,   mat = Enum.Material.Metal,         relCF = C(-0.10 * S, -1.46 * S, -0.24 * S) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.96, 0.13, 0.13) * S, color = PALETTE.GUN_STEEL,   mat = Enum.Material.Metal,         relCF = C(0.10 * S, -1.46 * S, -0.24 * S) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.96, 0.13, 0.13) * S, color = PALETTE.GUN_STEEL,   mat = Enum.Material.Metal,         relCF = C(0, -1.46 * S, -0.36 * S) * angles(0, 0, 90) },
+			{ partType = "Cylinder", size = V(0.14, 0.36, 0.36) * S, color = PALETTE.BLACK_TRIM,  mat = Enum.Material.Metal,         relCF = C(0, -1.86 * S, -0.28 * S) * angles(0, 0, 90) },
+			-- Tambor de pregos ambar sob os canos
+			{ partType = "Cylinder", size = V(0.48, 0.44, 0.44) * S, color = PALETTE.NAIL_AMBER,  mat = Enum.Material.Metal,         relCF = C(0, -0.94 * S, 0.08 * S) * angles(0, 90, 0) },
+			{ partType = "Cylinder", size = V(0.52, 0.22, 0.22) * S, color = PALETTE.BLACK_TRIM,  mat = Enum.Material.Metal,         relCF = C(0, -0.94 * S, 0.08 * S) * angles(0, 90, 0) },
+			-- Alca superior rente ao corpo + dissipadores que aquecem no Overheat!
+			{ partType = "Normal",   size = V(0.16, 0.62, 0.12) * S, color = PALETTE.GUN_STEEL,   mat = Enum.Material.Metal,         relCF = C(0, -0.82 * S, -0.50 * S) },
+			{ partType = "Normal",   size = V(0.48, 0.64, 0.08) * S, color = PALETTE.NAIL_AMBER,  mat = Enum.Material.Neon,          relCF = C(0, -1.32 * S, -0.28 * S), tag = "nailHeat" },
 		}
 	end
 
 	-------------------------------------------------------------------
-	-- TARGETING
+	-- HELPERS DE MIRA, ALVO E SYNC DE COR EM LOTE
 	-------------------------------------------------------------------
-	local function buildWorldRayParams(c)
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Exclude
-		local ignore = { c }
-		local st = Core.getState()
-		for _, p in ipairs(st.proxyParts) do if p and p.Parent then ignore[#ignore + 1] = p end end
-		rp.FilterDescendantsInstances = ignore
-		return rp
-	end
-
-	local function resolveAimDir(cam, hrp, origin, maxRange, rp)
-		if not cam then return hrp.CFrame.LookVector end
-		local camPos = cam.CFrame.Position
-		local camDir = cam.CFrame.LookVector
-		local camRes = workspace:Raycast(camPos, camDir * (maxRange + (origin - camPos).Magnitude), rp)
-		local worldPoint = camRes and camRes.Position or (camPos + camDir * (maxRange + 40))
-		local toPoint = worldPoint - origin
-		if toPoint.Magnitude > 0.5 and toPoint.Unit:Dot(camDir) > 0.25 then
-			return toPoint.Unit
-		end
-		return camDir
-	end
-
-	local function findAimTarget(c, originPos, aimDir, maxRange, rp)
-		rp = rp or buildWorldRayParams(c)
+	local function findAimTarget(c, originPos, aimDir, maxRange)
 		local bestPos, bestChar, bestDist = nil, nil, maxRange
 		for _, model in ipairs(Core.getActiveTargetHumanoids(c)) do
-			local targetChar = model.Parent
-			local tPart = targetChar and (targetChar:FindFirstChild("Head") or Core.getTargetRoot(targetChar))
+			local tPart = model.Parent:FindFirstChild("Head") or Core.getTargetRoot(model.Parent)
 			if tPart and tPart:IsA("BasePart") then
 				local diff = tPart.Position - originPos
 				local d = diff.Magnitude
-				if d > 0.05 and d < bestDist and diff.Unit:Dot(aimDir) > 0.72 then
-					-- garante linha de visao limpa (nao acerta inimigos atras de paredes)
-					local los = workspace:Raycast(originPos, diff, rp)
-					if not los or los.Instance:IsDescendantOf(targetChar) then
-						bestDist, bestPos, bestChar = d, tPart.Position, targetChar
-					end
+				if d > 1.5 and d < bestDist and diff.Unit:Dot(aimDir) > 0.72 then
+					bestDist, bestPos, bestChar = d, tPart.Position, model.Parent
 				end
 			end
 		end
-		if bestPos then return bestPos, bestChar, nil end
+		if bestPos then return bestPos, bestChar end
 
-		local res = workspace:Raycast(originPos, aimDir * maxRange, rp)
-		if res then return res.Position, nil, res.Normal end
-		return originPos + aimDir * maxRange, nil, nil
+		local res = raycastSurface(originPos, aimDir * maxRange)
+		if res then return res.Position, nil end
+		return originPos + aimDir * maxRange, nil
 	end
 
-	local function findNearestMeleeTargets(c, originPos, radius)
+	local function findNearestTargets(c, originPos, radius)
 		local hits = {}
 		for _, model in ipairs(Core.getActiveTargetHumanoids(c)) do
 			local tHRP = Core.getTargetRoot(model.Parent)
@@ -550,44 +898,246 @@ return function(Core)
 		return hits
 	end
 
-	-- alvo esta fora do chao? (humanoid sem piso embaixo)
-	local function isTargetAirborne(char)
-		local h = char and char:FindFirstChildOfClass("Humanoid")
-		return h ~= nil and h.FloorMaterial == Enum.Material.Air
+	local function findNearestTarget(c, originPos, maxDist)
+		local hits = findNearestTargets(c, originPos, maxDist)
+		if #hits > 0 then
+			return hits[1].char, hits[1].hrp, hits[1].dist
+		end
+		return nil, nil, maxDist
 	end
 
-	-- bonus contextuais estilo ULTRAKILL (chamar ANTES do knockback, para ler o estado do alvo)
-	local function awardContextBonuses(STATE, cu, now, targetChar, opts)
-		opts = opts or {}
-		if cu.airNow then
-			Core.addStyleBonus("AIRSHOT", 120, PALETTE.GREEN_WING)
+	local function chunkSyncColors(items)
+		if #items == 0 then return end
+		for i = 1, #items, 85 do
+			local sub = {}
+			for j = i, math.min(i + 84, #items) do
+				sub[#sub + 1] = items[j]
+			end
+			Core.syncPartColor(sub)
 		end
-		if targetChar and isTargetAirborne(targetChar) then
-			Core.addStyleBonus("FIREWORKS", 150, PALETTE.GOLD_WING)
+	end
+
+	local function getAimRay(c, hrp, inFP)
+		local cam = Workspace.CurrentCamera
+		if cam then
+			local aimDir = cam.CFrame.LookVector
+			local camOrigin = inFP and cam.CFrame.Position or (hrp.Position + V(0, 0.85 * S, 0) + aimDir * (1.2 * S))
+			return camOrigin, aimDir
 		end
-		if STATE.slide.active then
-			Core.addStyleBonus("SLIDE SHOT", 130, PALETTE.BLUE_WING)
+		return hrp.Position + V(0, 0.85 * S, 0), hrp.CFrame.LookVector
+	end
+
+	local function getActiveMuzzlePos(STATE, hrp, wpn)
+		local gunRoot = STATE.custom.lastGunRoot
+		if gunRoot then
+			local map = {
+				piercer  = PIERCER_MUZZLE_LOCAL,
+				marksman = MARKSMAN_MUZZLE_LOCAL,
+				shotgun  = SHOTGUN_MUZZLE_LOCAL,
+				nailgun  = NAILGUN_MUZZLE_LOCAL,
+			}
+			return (gunRoot * (map[wpn] or PIERCER_MUZZLE_LOCAL)).Position
 		end
-		if opts.pointBlank then
-			Core.addStyleBonus("POINT BLANK", 200, PALETTE.SHOTGUN_ORANGE)
+		return hrp.Position + V(0, 0.8 * S, 0) + hrp.CFrame.LookVector * (2.0 * S)
+	end
+
+	-------------------------------------------------------------------
+	-- EXECUCAO DE TIROS, RICOSHOT EM MOEDAS & CORE NUKE
+	-------------------------------------------------------------------
+	local function detonateCore(STATE, c, coreObj, isNuke)
+		local pos = coreObj.pos
+		if coreObj.part then pcall(function() coreObj.part:Destroy() end) end
+		if coreObj.ring then pcall(function() coreObj.ring:Destroy() end) end
+
+		local radius = isNuke and 24 or 12.5
+		local kb = isNuke and CORE_NUKE_KB or CORE_KB
+		local col = isNuke and PALETTE.NUKE_RED or PALETTE.SHOTGUN_ORANGE
+
+		Core.playSFX("PARRY", isNuke and 0.62 or 0.84, 1.0)
+		Core.playSFX("SHATTER", isNuke and 0.68 or 0.90, 1.0, "PARRY")
+		if isNuke then
+			STATE.custom.playLocal("CORE_NUKE", 1.0, 1.0)
+			STATE.camShake = math.max(STATE.camShake, 1.15)
+			STATE.fovKick = math.max(STATE.fovKick, 16)
+			Core.triggerHitstop(0.11, PALETTE.NUKE_RED)
+			Core.spawnImpactFlash(pos, PALETTE.NUKE_RED, 2.8, 18.0, 0.42)
+			Core.spawnShockwaveRing(pos, V(0, 1, 0), PALETTE.NUKE_RED, 2.2, 24.0, 0.44)
+			Core.spawnShockwaveRing(pos + V(0, 0.4, 0), V(0, 1, 0), PALETTE.YELLOW_NEON, 1.5, 17.5, 0.36)
+			spawnBlastPillar(STATE, pos, PALETTE.NUKE_RED, 4.2, 34, 0.50)
+			spawnCraterDebris(STATE, pos, 7.2, 14, PALETTE.NUKE_RED)
+			Core.addStyleBonus("+CORE NUKE!", 450, PALETTE.NUKE_RED)
+		else
+			STATE.camShake = math.max(STATE.camShake, 0.65)
+			STATE.fovKick = math.max(STATE.fovKick, 9)
+			Core.spawnImpactFlash(pos, PALETTE.SHOTGUN_ORANGE, 1.8, 10.5, 0.28)
+			Core.spawnShockwaveRing(pos, V(0, 1, 0), PALETTE.SHOTGUN_ORANGE, 1.4, 13.5, 0.30)
+			spawnCraterDebris(STATE, pos, 4.0, 7, PALETTE.SHOTGUN_ORANGE)
+			Core.addStyleBonus("+CORE DETONATE", 210, PALETTE.SHOTGUN_ORANGE)
 		end
-		-- acerto logo apos trocar de arma: consome a janela uma unica vez
-		if now < cu.swapBonusUntil then
-			cu.swapBonusUntil = 0
-			if cu.swapWasQuick then
-				Core.addStyleBonus("QUICKDRAW", 220, PALETTE.PIERCER_BLUE)
-			else
-				Core.addStyleBonus("ARSENAL", 160, PALETTE.SHOTGUN_ORANGE)
+
+		for _, hit in ipairs(findNearestTargets(c, pos, radius)) do
+			Core.applyF3XKnockback(hit.char, hit.hrp.Position - pos, kb)
+		end
+	end
+
+	local function tryInterceptCore(STATE, c, origin, aimDir, maxRange)
+		local cores = STATE.custom.cores
+		local bestIdx, bestDist = nil, maxRange
+		for i, coreObj in ipairs(cores) do
+			local toC = coreObj.pos - origin
+			local proj = toC:Dot(aimDir)
+			if proj > 0 and proj < bestDist then
+				local closestPt = origin + aimDir * proj
+				if (coreObj.pos - closestPt).Magnitude <= 3.6 then
+					bestDist = proj
+					bestIdx = i
+				end
+			end
+		end
+		if bestIdx then
+			local coreObj = table.remove(cores, bestIdx)
+			detonateCore(STATE, c, coreObj, true)
+			return coreObj.pos, true
+		end
+		return nil, false
+	end
+
+	local function fireCoinChain(STATE, c, origin, colOuter, colInner, isCounter, isRedAuto)
+		local coins = STATE.custom.coins
+		if #coins == 0 then return false end
+
+		local count = #coins
+		local prevPos = origin
+		for i = 1, count do
+			local coin = coins[i]
+			local mid = prevPos:Lerp(coin.pos, 0.5)
+			Core.fireDualBeams(prevPos, mid, coin.pos, colOuter, colInner, 0.32, 0.22, false, 0.28)
+			Core.spawnFlash(coin.pos, PALETTE.COIN_GOLD, 1.0, 3.8, 0.18)
+			prevPos = coin.pos
+			if coin.part then pcall(function() coin.part:Destroy() end) end
+		end
+		table.clear(coins)
+
+		local targetChar, targetHRP = findNearestTarget(c, prevPos, 130)
+		local finalPos
+		if targetHRP then
+			finalPos = targetHRP.Position
+		else
+			local cam = Workspace.CurrentCamera
+			finalPos = prevPos + (cam and cam.CFrame.LookVector or V(0, 0, -1)) * 80
+		end
+
+		local midLast = prevPos:Lerp(finalPos, 0.5)
+		Core.fireDualBeams(prevPos, midLast, finalPos, colOuter, colInner, 0.42, 0.34, false, 0.34)
+		Core.playSFX("PARRY", 1.15 + math.min(count, 4) * 0.10, 1.0)
+		Core.spawnImpactFlash(finalPos, colOuter, 1.8, 8.2, 0.28)
+		STATE.camShake = math.max(STATE.camShake, 0.62)
+		STATE.fovKick = math.max(STATE.fovKick, 10)
+
+		if targetChar then
+			Core.triggerHitstop(0.08, colOuter)
+			local scaledKB = {
+				speed = RICOSHOT_KB.speed + (count - 1) * 14,
+				up = RICOSHOT_KB.up + (count - 1) * 6,
+				spin = RICOSHOT_KB.spin,
+			}
+			Core.applyF3XKnockback(targetChar, finalPos - prevPos, scaledKB)
+			local label = isCounter and ("+COUNTER RICOSHOT x" .. count) or (isRedAuto and ("+RED RICOSHOT x" .. count) or ("+RICOSHOT x" .. count))
+			Core.addStyleBonus(label, 220 + count * 90, colOuter)
+		end
+		return true
+	end
+
+	local function executeRevolverShot(STATE, c, hrp, inFP, wpn, isCharged)
+		local aimOrigin, aimDir = getAimRay(c, hrp, inFP)
+		local muzzle = getActiveMuzzlePos(STATE, hrp, wpn)
+
+		-- 1. Checa interceptacao de Core Eject -> CORE NUKE!
+		local corePos, hitCore = tryInterceptCore(STATE, c, aimOrigin, aimDir, PIERCER_RANGE)
+		if hitCore then
+			local mid = muzzle:Lerp(corePos, 0.5)
+			Core.fireDualBeams(muzzle, mid, corePos, PALETTE.PIERCER_BLUE, PALETTE.BEAM_CORE, 0.34, 0.38, false, 0.28)
+			return
+		end
+
+		-- 2. Checa moedas aereas para Ricoshot / Counter Ricoshot!
+		if #STATE.custom.coins > 0 then
+			local anyFlashed = false
+			for _, cn in ipairs(STATE.custom.coins) do
+				if cn.flashed then anyFlashed = true break end
+			end
+			if isCharged or wpn == "marksman" or anyFlashed then
+				fireCoinChain(
+					STATE, c, muzzle,
+					anyFlashed and PALETTE.COIN_FLASH_RED or (isCharged and PALETTE.PIERCER_BLUE or PALETTE.MARKSMAN_GOLD),
+					PALETTE.BEAM_CORE,
+					anyFlashed,
+					false
+				)
+				return
+			end
+		end
+
+		-- 3. Disparo padrao / Piercer Carregado
+		local maxR = (wpn == "piercer") and PIERCER_RANGE or MARKSMAN_RANGE
+		local targetPos, targetChar = findAimTarget(c, aimOrigin, aimDir, maxR)
+		local mid = muzzle:Lerp(targetPos, 0.5)
+
+		if isCharged then
+			Core.fireDualBeams(muzzle, mid, targetPos, PALETTE.PIERCER_BLUE, PALETTE.PIERCER_CORE, 0.40, 0.46, false, 0.30)
+			Core.playSFX("SHATTER", 0.92, 1.0, "PARRY")
+			Core.spawnFlash(muzzle, PALETTE.PIERCER_BLUE, 1.2, 4.6, 0.18)
+			Core.spawnImpactFlash(targetPos, PALETTE.PIERCER_BLUE, 1.6, 7.2, 0.26)
+			Core.spawnShockwaveRing(muzzle, aimDir, PALETTE.PIERCER_BLUE, 0.6, 3.8, 0.18)
+			STATE.camShake = math.max(STATE.camShake, 0.54)
+			STATE.fovKick = math.max(STATE.fovKick, 9)
+			if targetChar then
+				Core.triggerHitstop(0.06, PALETTE.PIERCER_BLUE)
+				Core.addStyleBonus("+PIERCER BEAM", 240, PALETTE.PIERCER_BLUE)
+				Core.applyF3XKnockback(targetChar, targetPos - muzzle, PIERCER_KB)
+			end
+		else
+			local bCol = (wpn == "marksman") and PALETTE.MARKSMAN_GREEN or PALETTE.YELLOW_NEON
+			Core.fireDualBeams(muzzle, mid, targetPos, bCol, PALETTE.BEAM_CORE, 0.18, 0.18, false, 0.16)
+			Core.playSFX("SHATTER", 1.28, 0.85, "PARRY")
+			Core.spawnFlash(muzzle, bCol, 0.65, 2.4, 0.12)
+			Core.spawnImpactFlash(targetPos, bCol, 0.75, 3.2, 0.16)
+			STATE.camShake = math.max(STATE.camShake, 0.22)
+			STATE.fovKick = math.max(STATE.fovKick, 3.5)
+			if targetChar then
+				Core.applyF3XKnockback(targetChar, targetPos - muzzle, BURST_KB)
+				Core.addStyleBonus((wpn == "marksman") and "+QUICKDRAW" or "+REVOLVER BURST", 90, bCol)
 			end
 		end
 	end
 
-	-- ativa a furia; mostra ENRAGED so quando estava calmo
-	local function triggerEnrage(cu, now)
-		local wasCalm = now >= cu.enragedUntil
-		cu.enragedUntil = now + 4.5
-		if wasCalm then
-			Core.addStyleBonus("ENRAGED", 200, PALETTE.RED_WING)
+	local function executeShotgunBlast(STATE, c, hrp, inFP)
+		local aimOrigin, aimDir = getAimRay(c, hrp, inFP)
+		local muzzle = getActiveMuzzlePos(STATE, hrp, "shotgun")
+		local targetPos, targetChar = findAimTarget(c, aimOrigin, aimDir, SHOTGUN_RANGE)
+
+		-- Dispara 2 feixes em leque representando a rajada de 12 chumbos
+		local right = hrp.CFrame.RightVector
+		local spreadL = targetPos - right * 2.6 + V(0, 0.5, 0)
+		local spreadR = targetPos + right * 2.6 - V(0, 0.5, 0)
+		Core.fireDualBeams(muzzle, spreadL, spreadR, PALETTE.SHOTGUN_ORANGE, PALETTE.YELLOW_NEON, 0.44, 0.26, false, 0.22)
+		Core.playSFX("PUNCH", 0.72, 1.15, "PARRY")
+		Core.spawnFlash(muzzle, PALETTE.SHOTGUN_ORANGE, 1.4, 5.2, 0.18)
+		Core.spawnImpactFlash(targetPos, PALETTE.SHOTGUN_ORANGE, 1.5, 6.8, 0.24)
+		Core.spawnShockwaveRing(muzzle, aimDir, PALETTE.SHOTGUN_ORANGE, 0.6, 4.4, 0.18)
+		spawnShellCasing(STATE, C(muzzle) * angles(0, 0, 0), right * 0.9 + V(0, 0.3, 0), true)
+
+		STATE.camShake = math.max(STATE.camShake, 0.62)
+		STATE.fovKick = math.max(STATE.fovKick, 10)
+		if targetChar then
+			Core.triggerHitstop(0.05, PALETTE.SHOTGUN_ORANGE)
+			Core.addStyleBonus("+BUCKSHOT", 220, PALETTE.SHOTGUN_ORANGE)
+			Core.applyF3XKnockback(targetChar, targetPos - muzzle, SHOTGUN_KB)
+		else
+			for _, hit in ipairs(findNearestTargets(c, targetPos, 9.0)) do
+				Core.addStyleBonus("+PELLET SPLASH", 150, PALETTE.SHOTGUN_ORANGE)
+				Core.applyF3XKnockback(hit.char, hit.hrp.Position - muzzle, SHOTGUN_KB)
+			end
 		end
 	end
 
@@ -602,34 +1152,38 @@ return function(Core)
 			HUD_RENDER_NAME = "F3X_V2_3DHUD",
 			SCALE = S,
 			SOLE_DEPTH = V2_SOLE_DEPTH,
-			WALK_SPEED = 17,
-			SPRINT_SPEED = 35,
+
+			-- Mobilidade agil e pesada de V2
+			WALK_SPEED = 18,
+			SPRINT_SPEED = 37,
 			ENABLE_AIR_MOVEMENT = true,
-			JUMP_POWER = 52,
-			AIR_GRAVITY_CANCEL = 0.30,
-			GLIDE_GRAVITY_CANCEL = 0.56,
-			GLIDE_MAX_FALL = 20,
-			AIR_STRAFE_ACCEL = 44,
-			AIR_DRAG = 0.36,
-			DASH_JUMP_MULT = 0.96,
+			JUMP_POWER = 54,
+			AIR_GRAVITY_CANCEL = 0.32,
+			GLIDE_GRAVITY_CANCEL = 0.60,
+			GLIDE_MAX_FALL = 18,
+			AIR_STRAFE_ACCEL = 48,
+			AIR_DRAG = 0.34,
+			DASH_JUMP_MULT = 1.00,
 			WALL_JUMP_ENABLED = true,
 			MAX_WALL_JUMPS = 3,
-			WALL_JUMP_UP = 56,
-			WALL_JUMP_PUSH = 48,
-			SLAM_SPEED = 114,
-			SLAM_STORAGE_JUMP = 116,
+			WALL_JUMP_UP = 58,
+			WALL_JUMP_PUSH = 50,
+			SLAM_SPEED = 118,
+			SLAM_STORAGE_JUMP = 118,
+
 			HUD_UNIT_HEADER = "V2 // CLAIR DE LUNE UNIT",
 			HUD_WEAPON_TITLE = "PIERCER REVOLVER",
 			HUD_WEAPON_COLOR = PALETTE.PIERCER_BLUE,
-			HUD_KEY_HINT = "[E] FIRE  [F] KNUCKLEBLASTER  [R] SWAP WEAPON",
+			HUD_ARM_COLOR = PALETTE.KB_RED,
+			HUD_KEY_HINT = "[LMB] FIRE  [E] ALT / COINS / CORE  [F] KNUCKLE / WHIPLASH  [R] SWAP  [G] 1-4 / 4-4 / ENRAGE",
 			BGM_URL = "https://raw.githubusercontent.com/thatonexploiter/ultrakill-f3x/main/audio/versus.mp3",
 			BGM_FILE = "v2_versus.mp3",
 			BGM_FALLBACK_ID = "rbxassetid://5937551870",
 			BGM_VOLUME = 0.45,
 			HUD_PIP_COLOR = PALETTE.PIERCER_BLUE,
-			MOBILE_PRIMARY_LABEL = "FIRE",
+			MOBILE_PRIMARY_LABEL = "ALT",
 			MOBILE_PRIMARY_COLOR = PALETTE.PIERCER_BLUE,
-			MOBILE_SECONDARY_LABEL = "BLAST",
+			MOBILE_SECONDARY_LABEL = "ARM",
 			MOBILE_SECONDARY_COLOR = PALETTE.KNUCKLE_BLAST,
 			MOBILE_TERTIARY_LABEL = "SWAP",
 			MOBILE_TERTIARY_COLOR = PALETTE.SHOTGUN_ORANGE,
@@ -637,47 +1191,216 @@ return function(Core)
 
 		initState = function()
 			local STATE = Core.getState()
-			local cu = STATE.custom
-			cu.weapon = "piercer"
-			cu.fireAttack = { active = false, lastUsed = 0, startTime = 0, weapon = "piercer", charged = false, overcharge = false }
-			cu.knuckleAttack = { active = false, lastUsed = 0, startTime = 0, hitTriggered = false, blastTriggered = false, ventTriggered = false, fistPos = nil, directChar = nil }
-			cu.swap = { active = false, startTime = 0, target = "shotgun", flipped = false, duration = SWAP_DURATION }
-			cu.enragedUntil = 0
-			cu.wingColorKey = "GOLD"
-			cu.accentKey = "CALM"
-			cu.lastWingSyncAt = 0
-			cu.heat = 0
-			cu.pump = 0
-			cu.drumSpin = 0
-			cu.drumTarget = 0
-			cu.rageSm = 0
-			cu.wingKick = 0
-			cu.fanSm = { 0, 0, 0, 0 }
-			cu.sweepSm = { 24, 24, 24, 24 }
-			cu.smPitch = 0
-			cu.smYaw = 0
-			cu.fpSway = 0
-			cu.lastLandFx = 0
-			cu.prevAir = false
-			cu.prevSlam = false
-			cu.prevVert = 0
-			cu.lastStepT = nil
-			cu.dyn = {}
-			-- estado de combate frenetico
-			cu.lastFire = { piercer = -10, shotgun = -10 } -- cooldown por arma (permite quick-swap cancel)
-			cu.piercerCount = 0
-			cu.chargeWindowUntil = 0
-			cu.swapBonusUntil = 0
-			cu.swapWasQuick = false
-			cu.introUntil = 0
-			cu.introStarted = false
-			cu.introStartT = 0
-			cu.airNow = false
-			cu.lastSpeedline = 0
-			cu.speedSide = 1
-			cu.slideSm = 0
-			cu.landKick = 0
-			cu.wingPulsing = false
+			local playLocal = createOptionalAudio(STATE)
+
+			STATE.custom.playLocal = playLocal
+			STATE.custom.lastStepNow = os.clock()
+			STATE.custom.form = "ACT1" -- "ACT1" (Knuckleblaster) | "ACT2" (Whiplash) | "ENRAGED"
+			STATE.custom.autoEnraged = false
+			STATE.custom.enragedUntil = 0
+			STATE.custom.weapon = "piercer"
+			STATE.custom.swapAt = 0
+
+			-- Estados de combate
+			STATE.custom.fireAttack = { active = false, lastUsed = 0, startTime = 0, weapon = "piercer", isAlt = false, recoilPeak = 24 }
+			STATE.custom.burst = { remaining = 0, nextAt = 0 }
+			STATE.custom.knuckleAttack = { active = false, lastUsed = 0, startTime = 0, hitTriggered = false, blastTriggered = false }
+			STATE.custom.whiplash = { active = false, reeling = false, lastUsed = 0, startTime = 0, anchorPos = V(0, 0, 0), targetChar = nil, spearPos = V(0, 0, 0) }
+			STATE.custom.nailHeat = 0
+			STATE.custom.overheatUntil = 0
+			STATE.custom.lastNailFire = 0
+			STATE.custom.wasSlamming = false
+
+			-- Cores dinamicas e cache
+			STATE.custom.wingColorKey = "GOLD"
+			STATE.custom.eyeColorKey = "NORMAL"
+			STATE.custom.lastColorSyncAt = 0
+			STATE.custom.lastGunRoot = nil
+			STATE.custom.lastLeftHandCF = nil
+
+			-- Pools de FX locais
+			STATE.custom.coins = {}
+			STATE.custom.cores = {}
+			STATE.custom.nails = {}
+			STATE.custom.debris = {}
+			STATE.custom.whipCable = nil
+			STATE.custom.whipHead = nil
+			STATE.custom.enrageRing = nil
+
+			-- Desconecta listeners antigos caso recarregue
+			if STATE.custom.lmbConn then pcall(function() STATE.custom.lmbConn:Disconnect() end) end
+			if STATE.custom.keyConn then pcall(function() STATE.custom.keyConn:Disconnect() end) end
+			if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) end
+
+			local function cleanupAll()
+				if STATE.custom.lmbConn then pcall(function() STATE.custom.lmbConn:Disconnect() end) STATE.custom.lmbConn = nil end
+				if STATE.custom.keyConn then pcall(function() STATE.custom.keyConn:Disconnect() end) STATE.custom.keyConn = nil end
+				if STATE.custom.diedConn then pcall(function() STATE.custom.diedConn:Disconnect() end) STATE.custom.diedConn = nil end
+				if STATE.custom.audioCleanup then STATE.custom.audioCleanup() end
+				local cam = Workspace.CurrentCamera
+				local f1 = cam and cam:FindFirstChild(FX_FOLDER_NAME)
+				if f1 then pcall(function() f1:Destroy() end) end
+				local f2 = Workspace:FindFirstChild(FX_FOLDER_NAME)
+				if f2 then pcall(function() f2:Destroy() end) end
+				table.clear(STATE.custom.coins)
+				table.clear(STATE.custom.cores)
+				table.clear(STATE.custom.nails)
+				table.clear(STATE.custom.debris)
+				STATE.custom.whipCable = nil
+				STATE.custom.whipHead = nil
+				STATE.custom.enrageRing = nil
+			end
+			STATE.custom.cleanupAll = cleanupAll
+
+			local function isAliveState()
+				local cur = Core.getState()
+				if cur ~= STATE or not cur.alive then
+					cleanupAll()
+					return false
+				end
+				return true
+			end
+
+			local function triggerPrimaryLMB()
+				if not isAliveState() or STATE.isSettingUp then return end
+				local c = Core.getChar()
+				local hrp = c and c:FindFirstChild("HumanoidRootPart")
+				if not hrp then return end
+
+				local fa = STATE.custom.fireAttack
+				local wpn = STATE.custom.weapon
+				local now = os.clock()
+				local isEnr = (STATE.custom.form == "ENRAGED" or now < STATE.custom.enragedUntil)
+				local cdMult = isEnr and 0.76 or 1.0
+				local cd = (LMB_COOLDOWNS[wpn] or 0.45) * cdMult
+				if (now - fa.lastUsed) < cd then return end
+
+				local cam = Workspace.CurrentCamera
+				local headReal = c:FindFirstChild("Head")
+				local inFP = cam and headReal and ((cam.CFrame.Position - headReal.Position).Magnitude < Core.getConfig().FIRST_PERSON_HIDE_DIST) or false
+
+				fa.active, fa.lastUsed, fa.startTime, fa.weapon, fa.isAlt = true, now, now, wpn, false
+
+				if wpn == "piercer" then
+					fa.recoilPeak = 20
+					-- Rajada de 3 disparos iconica de V2!
+					executeRevolverShot(STATE, c, hrp, inFP, "piercer", false)
+					STATE.custom.burst.remaining = 2
+					STATE.custom.burst.nextAt = now + (isEnr and 0.075 or 0.095)
+				elseif wpn == "marksman" then
+					fa.recoilPeak = 22
+					executeRevolverShot(STATE, c, hrp, inFP, "marksman", false)
+				elseif wpn == "shotgun" then
+					fa.recoilPeak = 40
+					executeShotgunBlast(STATE, c, hrp, inFP)
+				elseif wpn == "nailgun" then
+					fa.recoilPeak = 8
+					local aimOrigin, aimDir = getAimRay(c, hrp, inFP)
+					local muzzle = getActiveMuzzlePos(STATE, hrp, "nailgun")
+					local isOH = (now < STATE.custom.overheatUntil)
+					local spread = isOH and 0.045 or 0.06
+					local dir = (aimDir + V((math.random() - 0.5) * spread, (math.random() - 0.5) * spread, (math.random() - 0.5) * spread)).Unit
+					spawnNail(STATE, muzzle, dir, isOH)
+					STATE.custom.lastNailFire = now
+					STATE.custom.nailHeat = clamp(STATE.custom.nailHeat + (isOH and 0.02 or 0.08), 0, 1)
+					Core.playSFX("PUNCH", isOH and 1.45 or 1.25, 0.45, "PARRY")
+					Core.spawnFlash(muzzle, isOH and PALETTE.SHOTGUN_ORANGE or PALETTE.NAIL_AMBER, 0.45, 1.8, 0.08)
+				end
+			end
+			STATE.custom.triggerPrimaryLMB = triggerPrimaryLMB
+
+			local function setForm(nextForm, isAuto)
+				if STATE.custom.form == nextForm then return end
+				STATE.custom.form = nextForm
+				local c = Core.getChar()
+				local hrp = c and c:FindFirstChild("HumanoidRootPart")
+
+				-- Cancela animacao de braco esquerdo em andamento
+				STATE.custom.knuckleAttack.active = false
+				STATE.custom.whiplash.active = false
+				STATE.custom.whiplash.reeling = false
+
+				if nextForm == "ENRAGED" then
+					STATE.custom.enragedUntil = os.clock() + 999
+					playLocal("ENRAGED", 1.0, 1.0)
+					Core.playSFX("PARRY", 0.68, 1.0)
+					Core.playSFX("SHATTER", 0.72, 1.0, "PARRY")
+					Core.addStyleBonus(isAuto and "+V2 ENRAGED!" or "+CLAIR DE SOLEIL // ENRAGE", 320, PALETTE.RED_WING)
+					STATE.camShake = math.max(STATE.camShake, 0.85)
+					STATE.fovKick = math.max(STATE.fovKick, 12)
+					if hrp then
+						Core.spawnShockwaveRing(hrp.Position, V(0, 1, 0), PALETTE.RED_WING, 1.6, 16.0, 0.36)
+						Core.spawnImpactFlash(hrp.Position, PALETTE.RED_WING, 1.6, 8.6, 0.28)
+					end
+				elseif nextForm == "ACT2" then
+					STATE.custom.enragedUntil = 0
+					playLocal("BOW", 1.05, 0.90)
+					Core.playSFX("COIN_FLIP", 1.20, 0.95, "PARRY")
+					Core.addStyleBonus("+4-4: WHIPLASH EQUIPPED", 180, PALETTE.WHIPLASH_TIP)
+					if hrp then
+						Core.spawnShockwaveRing(hrp.Position, V(0, 1, 0), PALETTE.WHIPLASH_TIP, 1.0, 10.5, 0.26)
+					end
+				else
+					STATE.custom.enragedUntil = 0
+					playLocal("BOW", 0.96, 0.90)
+					Core.playSFX("COIN_FLIP", 0.92, 0.95, "PARRY")
+					Core.addStyleBonus("+1-4: KNUCKLEBLASTER", 160, PALETTE.GOLD_WING)
+					if hrp then
+						Core.spawnShockwaveRing(hrp.Position, V(0, 1, 0), PALETTE.GOLD_WING, 1.0, 10.0, 0.26)
+					end
+				end
+			end
+			STATE.custom.setForm = setForm
+
+			-- [LMB] Disparo primario direto da arma ativa
+			STATE.custom.lmbConn = UserInputService.InputBegan:Connect(function(input, gp)
+				if not isAliveState() or gp or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or STATE.isSettingUp then return end
+				if input.UserInputType == Enum.UserInputType.MouseButton1 then
+					triggerPrimaryLMB()
+				end
+			end)
+
+			-- [G] Alterna Encontro / Braco: ACT1 (Knuckleblaster) -> ACT2 (Whiplash) -> ENRAGED
+			STATE.custom.keyConn = UserInputService.InputBegan:Connect(function(input, gp)
+				if not isAliveState() or gp or UserInputService:GetFocusedTextBox() or GuiService.MenuIsOpen or STATE.isSettingUp then return end
+				if input.KeyCode == Enum.KeyCode.G then
+					local cur = STATE.custom.form
+					if cur == "ACT1" then
+						setForm("ACT2", false)
+					elseif cur == "ACT2" then
+						setForm("ENRAGED", false)
+					else
+						setForm("ACT1", false)
+					end
+				end
+			end)
+		end,
+
+		onSetupComplete = function()
+			local STATE = Core.getState()
+			if not (STATE and STATE.alive) then return end
+			if STATE.custom.diedConn then
+				pcall(function() STATE.custom.diedConn:Disconnect() end)
+				STATE.custom.diedConn = nil
+			end
+			local c = Core.getChar()
+			local hum = c and c:FindFirstChildOfClass("Humanoid")
+			if hum then
+				STATE.custom.diedConn = hum.Died:Connect(function()
+					if STATE.custom.cleanupAll then STATE.custom.cleanupAll() end
+				end)
+			end
+		end,
+
+		onDash = function()
+			local STATE = Core.getState()
+			if not (STATE and STATE.alive) then return end
+			local c = Core.getChar()
+			local hrp = c and c:FindFirstChild("HumanoidRootPart")
+			if not hrp then return end
+			local col = (STATE.custom.form == "ENRAGED" or os.clock() < STATE.custom.enragedUntil) and PALETTE.RED_WING or PALETTE.GREEN_WING
+			local dest = hrp.Position + STATE.dash.dir * 6.5
+			Core.fireDualBeams(hrp.Position, hrp.Position:Lerp(dest, 0.5), dest, col, PALETTE.BEAM_CORE, 0.16, 0.08, false, 0.16)
 		end,
 
 		buildModel = function(_, _, _, _, torsoInitCF)
@@ -685,466 +1408,420 @@ return function(Core)
 			local chestCF = torsoInitCF * C(0, V2_CHEST_OFFSET, 0)
 			local abdomenCF = torsoInitCF * C(0, V2_ABDOMEN_OFFSET, 0)
 			local pelvisCF = torsoInitCF * C(0, V2_PELVIS_OFFSET, 0)
-			local headInitCF = chestCF * C(0, 1.06 * S, -0.06 * S)
-
-			local function push(kind, key, sp, origCF)
-				specs[#specs + 1] = {
-					kind = kind, key = key, partType = sp.partType, relCF = sp.relCF, origCF = origCF,
-					origSize = sp.size, origColor = sp.color, origMaterial = sp.mat, origTrans = sp.trans or 0, origReflectance = 0,
-					light = sp.light, lightColor = sp.lightColor, gunNeon = sp.gunNeon,
-					tag = sp.tag, hot = sp.hot, spinBase = sp.spinBase, spinLocal = sp.spinLocal,
-				}
-			end
-
-			for _, hp in ipairs(getV2HeadSpecs()) do
-				push("v2head", nil, hp, headInitCF * hp.relCF)
-			end
+			local headInitCF = chestCF * C(0, 1.06 * S, -0.05 * S)
 
 			local function addV2(kind, list, parentCF, key)
 				for _, sp in ipairs(list) do
-					push(kind, key, sp, parentCF * sp.relCF)
+					specs[#specs + 1] = {
+						kind = kind,
+						key = sp.key or key,
+						tag = sp.tag,
+						partType = sp.partType,
+						relCF = sp.relCF,
+						origCF = (parentCF == PARK_CF) and PARK_CF or (parentCF * sp.relCF),
+						origSize = sp.size,
+						origColor = sp.color,
+						origMaterial = sp.mat,
+						origTrans = sp.trans or 0,
+						origReflectance = 0,
+						light = sp.light,
+						lightColor = sp.lightColor,
+					}
 				end
 			end
 
+			addV2("v2head", getV2HeadSpecs(), headInitCF)
 			addV2("v2chest", getV2ChestSpecs(), chestCF, "chest")
 			addV2("v2chest", getV2AbdomenSpecs(), abdomenCF, "abdomen")
 			addV2("v2chest", getV2PelvisSpecs(), pelvisCF, "pelvis")
+			addV2("v2core", getV2CoreSpecs(), chestCF)
 
-			local shoulderL = chestCF * C(-1.12 * S, 0.24 * S, 0)
-			local shoulderR = chestCF * C(1.12 * S, 0.24 * S, 0)
+			local shoulderL = chestCF * C(-V2_SHOULDER_X, V2_SHOULDER_Y, 0)
+			local shoulderR = chestCF * C(V2_SHOULDER_X, V2_SHOULDER_Y, 0)
 			local elbowL, elbowR = shoulderL * C(0, -V2_UPPER_ARM_LEN, 0), shoulderR * C(0, -V2_UPPER_ARM_LEN, 0)
 			local wristL, wristR = elbowL * C(0, -V2_FOREARM_LEN, 0), elbowR * C(0, -V2_FOREARM_LEN, 0)
 
-			addV2("v2upperArm", getV2UpperArmSpecs(true, -1), shoulderL, "lUpperArm")
-			addV2("v2upperArm", getV2UpperArmSpecs(false, 1), shoulderR, "rUpperArm")
-			addV2("v2forearm", getV2ForearmSpecs(true), elbowL, "lForearm")
-			addV2("v2forearm", getV2ForearmSpecs(false), elbowR, "rForearm")
-			addV2("v2hand", getV2HandSpecs(true), wristL, "lHand")
-			addV2("v2hand", getV2HandSpecs(false), wristR, "rHand")
+			-- Braco direito fixo
+			addV2("v2rArm", getV2RightUpperArmSpecs(), shoulderR, "rUpperArm")
+			addV2("v2rArm", getV2RightForearmSpecs(), elbowR, "rForearm")
+			addV2("v2rArm", getV2RightHandSpecs(), wristR, "rHand")
 
-			local hipL = pelvisCF * C(-0.48 * S, V2_HIP_Y, 0)
-			local hipR = pelvisCF * C(0.48 * S, V2_HIP_Y, 0)
+			-- Braco esquerdo A: Knuckleblaster (1-4)
+			addV2("v2kbArm", getKnuckleUpperArmSpecs(), shoulderL, "lUpperArm")
+			addV2("v2kbArm", getKnuckleForearmSpecs(), elbowL, "lForearm")
+			addV2("v2kbArm", getKnuckleHandSpecs(), wristL, "lHand")
+
+			-- Braco esquerdo B: Whiplash (4-4, estacionado ate [G])
+			addV2("v2wlArm", getWhiplashUpperArmSpecs(), PARK_CF, "lUpperArm")
+			addV2("v2wlArm", getWhiplashForearmSpecs(), PARK_CF, "lForearm")
+			addV2("v2wlArm", getWhiplashHandSpecs(), PARK_CF, "lHand")
+
+			-- Pernas com espelhamento explicito (-1 esquerda, +1 direita)
+			local hipL = pelvisCF * C(-V2_HIP_X, V2_HIP_Y, 0)
+			local hipR = pelvisCF * C(V2_HIP_X, V2_HIP_Y, 0)
 			local kneeL, kneeR = hipL * C(0, -V2_THIGH_LEN, 0), hipR * C(0, -V2_THIGH_LEN, 0)
 			local ankleL, ankleR = kneeL * C(0, -V2_SHIN_LEN, 0), kneeR * C(0, -V2_SHIN_LEN, 0)
 
-			addV2("v2thigh", getV2ThighSpecs(), hipL, "lThigh")
-			addV2("v2thigh", getV2ThighSpecs(), hipR, "rThigh")
-			addV2("v2shin", getV2ShinSpecs(), kneeL, "lShin")
-			addV2("v2shin", getV2ShinSpecs(), kneeR, "rShin")
-			addV2("v2foot", getV2FootSpecs(), ankleL, "lFoot")
-			addV2("v2foot", getV2FootSpecs(), ankleR, "rFoot")
+			addV2("v2leg", getV2ThighSpecs(-1), hipL, "lThigh")
+			addV2("v2leg", getV2ThighSpecs(1),  hipR, "rThigh")
+			addV2("v2leg", getV2ShinSpecs(-1),  kneeL, "lShin")
+			addV2("v2leg", getV2ShinSpecs(1),   kneeR, "rShin")
+			addV2("v2leg", getV2FootSpecs(),    ankleL, "lFoot")
+			addV2("v2leg", getV2FootSpecs(),    ankleR, "rFoot")
 
-			for _, cp in ipairs(getV2CoreSpecs()) do
-				push("v2core", nil, cp, chestCF * cp.relCF)
-			end
-
-			local singleWing = getV2SingleWingParts()
+			-- 8 asas dinamicas escalonadas em leque
 			for _, side in ipairs({ -1, 1 }) do
 				for wingIdx = 1, 4 do
-					for _, wp in ipairs(singleWing) do
-						local relCF = (side == -1) and mirrorRelCF(wp.relCF) or wp.relCF
+					for _, wp in ipairs(getV2WingSpecsForSide(side, wingIdx)) do
 						specs[#specs + 1] = {
-							kind = "v2wing", side = side, wingIdx = wingIdx, partType = wp.partType, relCF = relCF,
-							origCF = chestCF * relCF, origSize = wp.size, origColor = wp.color, origMaterial = wp.mat, origTrans = 0, origReflectance = 0,
+							kind = "v2wing",
+							side = side,
+							wingIdx = wingIdx,
 							tag = wp.tag,
+							partType = wp.partType,
+							relCF = wp.relCF,
+							origCF = chestCF * wp.relCF,
+							origSize = wp.size,
+							origColor = wp.color,
+							origMaterial = wp.mat,
+							origTrans = 0,
+							origReflectance = 0,
 						}
 					end
 				end
 			end
 
-			for _, gp in ipairs(getPiercerGunSpecs()) do
-				push("v2piercer", nil, gp, wristR * GUN_MOUNT_REL * gp.relCF)
-			end
-
-			for _, gp in ipairs(getShotgunSpecs()) do
-				push("v2shotgun", nil, gp, PARK_CF)
-			end
-
-			-- orbe do Charged Beam: nasce estacionado em PARK_CF
-			for _, op in ipairs(getChargeOrbSpecs()) do
-				push("v2orb", nil, op, PARK_CF)
-			end
+			-- Arsenal (4 armas esculpidas — Piercer equipado no inicio)
+			addV2("v2piercer",  getPiercerGunSpecs(),  wristR * GUN_MOUNT_REL)
+			addV2("v2marksman", getMarksmanGunSpecs(), PARK_CF)
+			addV2("v2shotgun",  getShotgunSpecs(),     PARK_CF)
+			addV2("v2nailgun",  getNailgunSpecs(),     PARK_CF)
 
 			return specs
 		end,
 
+		-- [E] ALT FIRE: PIERCER BEAM / MARKSMAN 3 COINS / CORE EJECT / OVERHEAT BURST
 		onPrimary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
-			local cu = STATE.custom
-			if cu.swap.active then return end
-			local fa = cu.fireAttack
-			local wpn = cu.weapon
+			local fa = STATE.custom.fireAttack
+			local wpn = STATE.custom.weapon
 			local now = os.clock()
-			-- furia reduz levemente a recuperacao dos disparos
-			local cdMul = (now < cu.enragedUntil) and ENRAGE_CD_MULT or 1
-			local cd = ((wpn == "shotgun") and SHOTGUN_COOLDOWN or PIERCER_COOLDOWN) * cdMul
-			-- cooldown por arma: o quick-swap cancela a recuperacao da arma anterior
-			if fa.active or (now - cu.lastFire[wpn]) < cd then return end
+			local isEnr = (STATE.custom.form == "ENRAGED" or now < STATE.custom.enragedUntil)
+			local cdMult = isEnr and 0.74 or 1.0
+			local cd = (ALT_COOLDOWNS[wpn] or 0.90) * cdMult
+			if (now - fa.lastUsed) < cd then return end
 
 			local c = Core.getChar()
 			local hrp = c and c:FindFirstChild("HumanoidRootPart")
 			if not hrp then return end
 
-			cu.introUntil = 0
-			fa.active, fa.lastUsed, fa.startTime, fa.weapon = true, now, now, wpn
-			fa.charged, fa.overcharge = false, false
-			cu.lastFire[wpn] = now
+			local cam = Workspace.CurrentCamera
+			local headReal = c:FindFirstChild("Head")
+			local inFP = cam and headReal and ((cam.CFrame.Position - headReal.Position).Magnitude < Core.getConfig().FIRST_PERSON_HIDE_DIST) or false
+			local aimOrigin, aimDir = getAimRay(c, hrp, inFP)
+			local muzzle = getActiveMuzzlePos(STATE, hrp, wpn)
 
-			local cam = workspace.CurrentCamera
-			local rp = buildWorldRayParams(c)
-			local maxRange = (wpn == "shotgun") and SHOTGUN_RANGE or PIERCER_RANGE
-			local fallbackDir = (cam and cam.CFrame.LookVector) or hrp.CFrame.LookVector
-			local origin = hrp.Position + V(0, 0.8 * S, 0) + fallbackDir * (1.8 * S)
-
-			local gunRoot = cu.lastGunRoot
-			if gunRoot then
-				local muz = (wpn == "shotgun") and SHOTGUN_MUZZLE_LOCAL or PIERCER_MUZZLE_LOCAL
-				origin = (gunRoot * muz).Position
-			end
-
-			local aimDir = resolveAimDir(cam, hrp, origin, maxRange, rp)
+			fa.active, fa.lastUsed, fa.startTime, fa.weapon, fa.isAlt = true, now, now, wpn, true
 
 			if wpn == "piercer" then
-				cu.piercerCount += 1
-				-- Charged Beam: a cada 3o disparo ou logo apos Dash/Slide
-				local charged = (cu.piercerCount % 3 == 0) or (now < cu.chargeWindowUntil)
-				fa.charged = charged
-				cu.chargeWindowUntil = 0
-
-				local targetPos, targetChar, hitNormal = findAimTarget(c, origin, aimDir, PIERCER_RANGE, rp)
-				local toTarget = targetPos - origin
-				local shotDir = (toTarget.Magnitude > 0.1) and toTarget.Unit or aimDir
-				local right = shotDir:Cross(Vector3.yAxis)
-				right = (right.Magnitude > 0.05) and right.Unit or hrp.CFrame.RightVector
-
-				local mid = origin:Lerp(targetPos, 0.5)
-				if charged then
-					-- feixe espesso azul + nucleo branco largo
-					Core.fireDualBeams(origin, mid, targetPos, PALETTE.PIERCER_BLUE, PALETTE.PIERCER_BLUE, 0.62, 0.70, false, 0.34)
-					Core.fireDualBeams(origin, targetPos + right * 0.30, targetPos - right * 0.30, PALETTE.BEAM_CORE, PALETTE.BEAM_CORE, 0.20, 0.20, false, 0.20)
-				else
-					Core.fireDualBeams(origin, mid, targetPos, PALETTE.PIERCER_BLUE, PALETTE.PIERCER_BLUE, 0.28, 0.34, false, 0.24)
-					-- nucleo gemeo fino e branco convergindo no alvo
-					Core.fireDualBeams(origin, targetPos + right * 0.22, targetPos - right * 0.22, PALETTE.BEAM_CORE, PALETTE.BEAM_CORE, 0.07, 0.07, false, 0.12)
+				fa.recoilPeak = 34
+				executeRevolverShot(STATE, c, hrp, inFP, "piercer", true)
+			elseif wpn == "marksman" then
+				fa.recoilPeak = 18
+				-- Arremessa 3 moedas em arco frontal para Ricoshot vermelho!
+				local right = cam and cam.CFrame.RightVector or hrp.CFrame.RightVector
+				for i = 1, 3 do
+					local fan = (i - 2) * 3.8
+					local startP = hrp.Position + V(0, 1.5 * S, 0) + aimDir * (1.8 * S) + right * (fan * 0.25)
+					local vel = aimDir * (30 + i * 2.5) + right * fan + V(0, 26 + i * 3.2, 0)
+					spawnCoin(STATE, startP, vel, i)
 				end
-
-				-- ricochete / fagulhas no ponto de impacto
-				local rl = charged and 1.6 or 1
-				local rA, rB
-				if hitNormal then
-					local r = reflectDir(shotDir, hitNormal)
-					rA, rB = coneDir(r, 7), coneDir(r, 16)
-				else
-					rA, rB = coneDir(-shotDir, 55), coneDir(-shotDir, 70)
+				STATE.custom.playLocal("COIN", 1.0, 0.9)
+				Core.playSFX("COIN_FLIP", 1.25, 1.0, "PARRY")
+				Core.spawnFlash(hrp.Position + V(0, 1.6 * S, 0) + aimDir * 1.6, PALETTE.COIN_GOLD, 0.7, 2.8, 0.14)
+				Core.addStyleBonus("+COIN TOSS x3", 120, PALETTE.COIN_GOLD)
+			elseif wpn == "shotgun" then
+				fa.recoilPeak = 36
+				-- Ejecta o Nucleo (Core Eject Grenade)! Atire nele com revolver para CORE NUKE!
+				local launchVel = aimDir * CORE_SPEED + V(0, 16, 0)
+				spawnCoreProjectile(STATE, muzzle, launchVel)
+				Core.playSFX("SHATTER", 0.96, 1.0, "PARRY")
+				Core.spawnFlash(muzzle, PALETTE.SHOTGUN_ORANGE, 1.2, 4.4, 0.18)
+				spawnShellCasing(STATE, C(muzzle), hrp.CFrame.RightVector * 0.9 + V(0, 0.4, 0), true)
+				STATE.camShake = math.max(STATE.camShake, 0.45)
+				STATE.fovKick = math.max(STATE.fovKick, 7)
+			elseif wpn == "nailgun" then
+				fa.recoilPeak = 18
+				STATE.custom.overheatUntil = now + 2.2
+				STATE.custom.nailHeat = 1.0
+				-- Rajada imediata de 8 pregos superaquecidos em leque
+				for i = 1, 8 do
+					local dir = (aimDir + V((math.random() - 0.5) * 0.11, (math.random() - 0.5) * 0.09, (math.random() - 0.5) * 0.11)).Unit
+					spawnNail(STATE, muzzle, dir, true)
 				end
-				Core.fireDualBeams(targetPos, targetPos + rA * 12 * rl, targetPos + rB * 7 * rl, PALETTE.PIERCER_BLUE, PALETTE.BEAM_CORE, 0.16, 0.10, false, 0.20)
-
-				if charged then
-					Core.playSFX("SHATTER", 1.2, 0.80, "PARRY")
-					Core.playSFX("PUNCH", 0.55, 1.30, "PARRY")
-					Core.spawnFlash(origin, PALETTE.BEAM_CORE, 1.2, 4.0, 0.10)
-					Core.spawnFlash(origin, PALETTE.PIERCER_BLUE, 1.8, 6.4, 0.22)
-					Core.spawnImpactFlash(targetPos, PALETTE.PIERCER_BLUE, 1.8, 8.0, 0.30)
-					STATE.camShake = math.max(STATE.camShake, 0.50)
-					STATE.fovKick = math.max(STATE.fovKick, 10)
-					Core.triggerHitstop(targetChar and 0.09 or 0.05, PALETTE.PIERCER_BLUE)
-				else
-					Core.playSFX("SHATTER", 1.05, 0.95, "PARRY")
-					Core.playSFX("PARRY", 0.45, 1.45)
-					Core.spawnFlash(origin, PALETTE.BEAM_CORE, 0.7, 2.4, 0.07)
-					Core.spawnFlash(origin, PALETTE.PIERCER_BLUE, 1.1, 4.0, 0.15)
-					Core.spawnImpactFlash(targetPos, PALETTE.PIERCER_BLUE, 1.0, 4.8, 0.22)
-					STATE.camShake = math.max(STATE.camShake, 0.35)
-					STATE.fovKick = math.max(STATE.fovKick, 6)
-				end
-				cu.heat = math.max(cu.heat, charged and 1 or 0.85)
-				cu.drumTarget += 60
-				if targetChar then
-					awardContextBonuses(STATE, cu, now, targetChar)
-					if charged then
-						Core.addStyleBonus("CHARGED BEAM", 320, PALETTE.PIERCER_BLUE)
-						Core.applyF3XKnockback(targetChar, shotDir, CHARGED_KB)
-					else
-						Core.addStyleBonus("PIERCER BEAM", 210, PALETTE.PIERCER_BLUE)
-						Core.applyF3XKnockback(targetChar, shotDir, PIERCER_KB)
-					end
-				end
-			else
-				local targetPos, targetChar = findAimTarget(c, origin, aimDir, SHOTGUN_RANGE, rp)
-				local toTarget = targetPos - origin
-				local baseDist = math.min(toTarget.Magnitude, SHOTGUN_RANGE)
-				local shotDir = (toTarget.Magnitude > 0.1) and toTarget.Unit or aimDir
-				local pointBlank = (targetChar ~= nil) and toTarget.Magnitude <= POINT_BLANK_DIST
-
-				-- Core Blast / Overcharge: tiro logo apos o soco do Knuckleblaster ou durante Slam/mergulho
-				local ka = cu.knuckleAttack
-				local overcharge = STATE.slam.active or (ka.lastUsed > 0 and (ka.active or (now - ka.lastUsed) < CORE_BLAST_WINDOW))
-				fa.overcharge = overcharge
-
-				-- carga principal (par largo) + pares de pellets aleatorios dentro do cone
-				local pelletLeft = targetPos + (hrp.CFrame.RightVector * -2.2)
-				local pelletRight = targetPos + (hrp.CFrame.RightVector * 2.2)
-				Core.fireDualBeams(origin, pelletLeft, pelletRight, PALETTE.SHOTGUN_ORANGE, PALETTE.YELLOW_NEON, overcharge and 0.52 or 0.34, overcharge and 0.32 or 0.20, false, 0.22)
-				for i = 1, (overcharge and 5 or 3) do
-					local spread = 6 + i * 1.8
-					local dA, dB = coneDir(shotDir, spread), coneDir(shotDir, spread)
-					local lenA = baseDist * (0.82 + math.random() * 0.22)
-					local lenB = baseDist * (0.82 + math.random() * 0.22)
-					Core.fireDualBeams(origin, origin + dA * lenA, origin + dB * lenB, PALETTE.SHOTGUN_ORANGE, PALETTE.YELLOW_NEON, 0.16, 0.12, false, 0.18)
-				end
-
-				Core.playSFX("PUNCH", 0.72, 1.15, "PARRY")
-				Core.playSFX("SHATTER", 0.6, 0.7, "PARRY")
-				if overcharge then
-					Core.playSFX("SHATTER", 1.0, 0.55, "PARRY")
-					Core.spawnFlash(origin, PALETTE.SHOTGUN_ORANGE, 2.2, 8.0, 0.26)
-				else
-					Core.spawnFlash(origin, PALETTE.SHOTGUN_ORANGE, 1.5, 5.6, 0.20)
-				end
-				Core.spawnFlash(origin + shotDir * (1.4 * S), PALETTE.YELLOW_NEON, 0.9, 3.4, 0.12)
-				STATE.camShake = math.max(STATE.camShake, 0.62)
-				STATE.fovKick = math.max(STATE.fovKick, 9)
-				cu.heat = 1
-
-				if overcharge then
-					-- explosao laranja maior, aneis duplos, hitstop longo e knockback em area
-					Core.spawnImpactFlash(targetPos, PALETTE.SHOTGUN_ORANGE, 3.0, 14.0, 0.36)
-					Core.spawnShockwaveRing(targetPos, shotDir, PALETTE.SHOTGUN_ORANGE, 2.0, 20.0, 0.44)
-					Core.spawnShockwaveRing(targetPos, V(0, 1, 0), PALETTE.YELLOW_NEON, 1.4, 16.0, 0.38)
-					Core.triggerHitstop(0.16, PALETTE.SHOTGUN_ORANGE)
-					STATE.fovKick = math.max(STATE.fovKick, 16)
-					STATE.camShake = math.max(STATE.camShake, 1.0)
-					local hitAny = false
-					if targetChar then
-						awardContextBonuses(STATE, cu, now, targetChar, { pointBlank = pointBlank })
-						Core.applyF3XKnockback(targetChar, shotDir, CORE_BLAST_KB)
-						hitAny = true
-					end
-					for _, hit in ipairs(findNearestMeleeTargets(c, targetPos, CORE_BLAST_RADIUS)) do
-						if hit.char ~= targetChar then
-							local dir = hit.hrp.Position - targetPos
-							if dir.Magnitude < 0.1 then dir = shotDir end
-							Core.applyF3XKnockback(hit.char, dir, SHOTGUN_KB)
-							hitAny = true
-						end
-					end
-					if hitAny then
-						Core.addStyleBonus("CORE BLAST", 350, PALETTE.SHOTGUN_ORANGE)
-					end
-				else
-					Core.spawnImpactFlash(targetPos, PALETTE.SHOTGUN_ORANGE, pointBlank and 2.2 or 1.4, pointBlank and 9.0 or 6.2, 0.24)
-					if pointBlank then
-						Core.triggerHitstop(0.09, PALETTE.SHOTGUN_ORANGE)
-					end
-					if targetChar then
-						awardContextBonuses(STATE, cu, now, targetChar, { pointBlank = pointBlank })
-						Core.addStyleBonus("CORE BUCKSHOT", 240, PALETTE.SHOTGUN_ORANGE)
-						Core.applyF3XKnockback(targetChar, shotDir, SHOTGUN_KB)
-					else
-						local splashHits = findNearestMeleeTargets(c, targetPos, 8.5)
-						if #splashHits > 0 then
-							Core.addStyleBonus("CORE SPLASH", 160, PALETTE.SHOTGUN_ORANGE)
-							for _, hit in ipairs(splashHits) do
-								local dir = hit.hrp.Position - origin
-								if dir.Magnitude < 0.1 then dir = shotDir end
-								Core.applyF3XKnockback(hit.char, dir, SHOTGUN_KB)
-							end
-						end
-					end
-				end
+				Core.playSFX("SHATTER", 1.36, 0.95, "PARRY")
+				Core.spawnFlash(muzzle, PALETTE.NAIL_OVERHEAT, 1.3, 5.0, 0.22)
+				Core.addStyleBonus("+OVERHEAT BURST", 190, PALETTE.SHOTGUN_ORANGE)
+				STATE.camShake = math.max(STATE.camShake, 0.48)
 			end
 		end,
 
+		-- [F] BRACO ESQUERDO: KNUCKLEBLASTER (1-4 / ENRAGED) OU WHIPLASH (4-4)
 		onSecondary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
-			local cu = STATE.custom
-			local ka = cu.knuckleAttack
 			local now = os.clock()
-			if ka.active or (now - ka.lastUsed) < KNUCKLE_COOLDOWN then return end
-			cu.introUntil = 0
-			ka.active, ka.lastUsed, ka.startTime = true, now, now
-			ka.hitTriggered, ka.blastTriggered, ka.ventTriggered = false, false, false
-			ka.fistPos, ka.directChar = nil, nil
+			local c = Core.getChar()
+			local hrp = c and c:FindFirstChild("HumanoidRootPart")
+			if not hrp then return end
+
+			if STATE.custom.form == "ACT2" then
+				-- WHIPLASH GRAPPLE HOOK!
+				local wl = STATE.custom.whiplash
+				if wl.active or (now - wl.lastUsed) < WHIPLASH_COOLDOWN then return end
+				local cam = Workspace.CurrentCamera
+				local headReal = c:FindFirstChild("Head")
+				local inFP = cam and headReal and ((cam.CFrame.Position - headReal.Position).Magnitude < Core.getConfig().FIRST_PERSON_HIDE_DIST) or false
+				local aimOrigin, aimDir = getAimRay(c, hrp, inFP)
+
+				local tPos, tChar = findAimTarget(c, aimOrigin, aimDir, WHIPLASH_RANGE)
+				wl.active = true
+				wl.reeling = false
+				wl.lastUsed = now
+				wl.startTime = now
+				wl.anchorPos = tPos
+				wl.targetChar = tChar
+				wl.spearPos = hrp.Position + aimDir * 2.0
+
+				STATE.custom.playLocal("WHIPLASH", 1.0, 1.0)
+				Core.playSFX("COIN_FLIP", 1.40, 1.0, "PARRY")
+				Core.spawnFlash(hrp.Position + V(0, 0.6 * S, 0) + aimDir * 1.4, PALETTE.WHIPLASH_TIP, 0.7, 3.2, 0.16)
+			else
+				-- KNUCKLEBLASTER PUNCH + SHOCKWAVE!
+				local ka = STATE.custom.knuckleAttack
+				if ka.active or (now - ka.lastUsed) < KNUCKLE_COOLDOWN then return end
+				ka.active, ka.lastUsed, ka.startTime = true, now, now
+				ka.hitTriggered, ka.blastTriggered = false, false
+			end
 		end,
 
+		-- [R] TROCA DE ARMA (PIERCER -> MARKSMAN -> SHOTGUN -> NAILGUN)
 		onTertiary = function()
 			local STATE = Core.getState()
 			if not (STATE and STATE.alive) or STATE.isSettingUp then return end
-			local cu = STATE.custom
-			if cu.swap.active then return end
-			local now = os.clock()
-			local fa = cu.fireAttack
-			cu.introUntil = 0
-
-			-- QUICK-SWAP CANCEL: trocar durante a recuperacao do tiro corta o cooldown restante
-			local prev = cu.weapon
-			local prevCD = ((prev == "shotgun") and SHOTGUN_COOLDOWN or PIERCER_COOLDOWN) * ((now < cu.enragedUntil) and ENRAGE_CD_MULT or 1)
-			local quick = (prevCD - (now - cu.lastFire[prev])) > 0
-			for w, baseCD in pairs({ piercer = PIERCER_COOLDOWN, shotgun = SHOTGUN_COOLDOWN }) do
-				local remaining = baseCD * ((now < cu.enragedUntil) and ENRAGE_CD_MULT or 1) - (now - cu.lastFire[w])
-				if remaining > 0 then
-					cu.lastFire[w] -= remaining * SWAP_CANCEL_FRAC
-				end
+			local curIdx = 1
+			for i, name in ipairs(WEAPON_ORDER) do
+				if name == STATE.custom.weapon then curIdx = i break end
 			end
-			if quick then
-				fa.active = false -- corta a animacao de recuo da arma anterior
-			end
-
-			local sw = cu.swap
-			sw.active = true
-			sw.startTime = now
-			sw.flipped = false
-			sw.duration = quick and SWAP_QUICK_DURATION or SWAP_DURATION
-			sw.target = (prev == "piercer") and "shotgun" or "piercer"
-
-			-- acerto logo apos a troca rende ARSENAL (ou QUICKDRAW se foi um quick-swap)
-			cu.swapBonusUntil = now + sw.duration + QUICKSWAP_WINDOW
-			cu.swapWasQuick = quick
-			Core.playSFX("COIN_FLIP", 0.9, quick and 1.1 or 0.8, "PARRY")
+			local nextIdx = (curIdx % #WEAPON_ORDER) + 1
+			STATE.custom.weapon = WEAPON_ORDER[nextIdx]
+			STATE.custom.swapAt = os.clock()
+			STATE.custom.burst.remaining = 0
+			Core.playSFX("COIN_FLIP", 0.88 + nextIdx * 0.08, 0.85, "PARRY")
 		end,
 
 		stepCharacter = function(_, c, hrp, hum, _, ctx)
 			local STATE = Core.getState()
 			local CONFIG = Core.getConfig()
-			local cu = STATE.custom
 			local now = ctx.now
 			local inFP = ctx.inFP
 			local cam = ctx.cam
 			local isAir = ctx.isAir
 			local sinW, cosW = ctx.sinW, ctx.cosW
 
-			local t = STATE.time
-			local dt = clamp(now - (cu.lastStepT or now), 0, 0.1)
-			cu.lastStepT = now
+			local dtStep = clamp(now - (STATE.custom.lastStepNow or now), 1 / 240, 0.05)
+			STATE.custom.lastStepNow = now
 
-			cu.airNow = isAir
-			local vel = hrp.AssemblyLinearVelocity
-			cu.landKick = math.max(cu.landKick - dt * 3, 0)
-			cu.slideSm += (((STATE.slide.active and not isAir) and 1 or 0) - cu.slideSm) * dampK(9, dt)
-			-- janela do Charged Beam: dash ou slide armam o proximo tiro do Piercer
-			if STATE.dash.active or STATE.slide.active then
-				cu.chargeWindowUntil = now + CHARGE_WINDOW
+			-- Enrage automatico ao atingir <= 45% HP
+			if hum and hum.MaxHealth > 0 and hum.Health > 0 then
+				if (hum.Health / hum.MaxHealth) <= 0.45 and not STATE.custom.autoEnraged then
+					STATE.custom.autoEnraged = true
+					if STATE.custom.form ~= "ENRAGED" then
+						STATE.custom.setForm("ENRAGED", true)
+					end
+				end
 			end
 
+			local isEnraged = (STATE.custom.form == "ENRAGED" or now < STATE.custom.enragedUntil)
+			local useWhiplash = (STATE.custom.form == "ACT2")
+			local useWeapon = STATE.custom.weapon
+			local t = STATE.time
 			local idleWeight = clamp(1 - STATE.walkBlend, 0, 1) * (1 - STATE.airBlend)
 			local realSoleDepth = (STATE.rigType == "R15") and (hum.HipHeight + hrp.Size.Y * 0.5) or 3.0
 			local groundOffsetY = V2_SOLE_DEPTH - realSoleDepth
 
-			-- rastreio de camera (bruto para o braco da arma, suavizado para a cabeca)
+			-- Resfriamento gradual da Nailgun
+			if now >= STATE.custom.overheatUntil then
+				STATE.custom.nailHeat = clamp(STATE.custom.nailHeat - dtStep * 0.36, 0, 1)
+			end
+
+			-- Disparo automatico de rajada (Piercer 3-round burst)
+			local br = STATE.custom.burst
+			if br.remaining > 0 and now >= br.nextAt and useWeapon == "piercer" then
+				br.remaining -= 1
+				br.nextAt = now + (isEnraged and 0.075 or 0.095)
+				executeRevolverShot(STATE, c, hrp, inFP, "piercer", false)
+			end
+
+			-- Segurar LMB dispara a Overheat Nailgun em fluxo continuo
+			if useWeapon == "nailgun" and not STATE.isSettingUp and not UserInputService:GetFocusedTextBox() and not GuiService.MenuIsOpen then
+				local okHeld, held = pcall(UserInputService.IsMouseButtonPressed, UserInputService, Enum.UserInputType.MouseButton1)
+				if okHeld and held and (now - STATE.custom.lastNailFire) >= (isEnraged and 0.065 or 0.085) then
+					STATE.custom.triggerPrimaryLMB()
+				end
+			end
+
+			-- Passo de FX locais (detritos, capsulas, pilares)
+			local debrisList = STATE.custom.debris
+			for i = #debrisList, 1, -1 do
+				local d = debrisList[i]
+				local age = now - d.birth
+				if age >= d.life or not d.part or not d.part.Parent then
+					if d.part then pcall(function() d.part:Destroy() end) end
+					table.remove(debrisList, i)
+				else
+					local k = age / d.life
+					if d.kind == "pillar" then
+						local shrink = clamp(1 - k * 0.72, 0.14, 1)
+						d.part.Size = V(d.baseSize.X, d.baseSize.Y * shrink, d.baseSize.Z * shrink)
+						d.part.Transparency = lerp(d.baseTrans, 1, k * k)
+					else
+						local fadeStart = d.life * 0.56
+						if age > fadeStart then
+							d.part.Transparency = lerp(d.baseTrans, 1, (age - fadeStart) / (d.life - fadeStart))
+						end
+						if d.kind == "ballistic" then
+							d.vel = d.vel + V(0, -68 * dtStep, 0)
+							d.pos = d.pos + d.vel * dtStep
+							if d.pos.Y <= d.groundY and d.vel.Y < 0 then
+								d.pos = V(d.pos.X, d.groundY, d.pos.Z)
+								d.vel = V(d.vel.X * 0.52, -d.vel.Y * 0.34, d.vel.Z * 0.52)
+								d.rotVel = d.rotVel * 0.48
+							end
+							d.rot = d.rot + d.rotVel * dtStep
+							d.part.CFrame = C(d.pos) * angles(d.rot.X, d.rot.Y, d.rot.Z)
+						end
+					end
+				end
+			end
+
+			-- Passo das Moedas Marksman (gravidade + Red Flash + auto Red Ricoshot!)
+			local coins = STATE.custom.coins
+			local autoRedReady = false
+			for i = #coins, 1, -1 do
+				local cn = coins[i]
+				local age = now - cn.birth
+				if age >= cn.life or not cn.part or not cn.part.Parent then
+					if cn.part then pcall(function() cn.part:Destroy() end) end
+					table.remove(coins, i)
+				else
+					cn.vel = cn.vel + V(0, -34 * dtStep, 0)
+					cn.pos = cn.pos + cn.vel * dtStep
+					cn.spin = (cn.spin + 680 * dtStep) % 360
+					cn.part.CFrame = C(cn.pos) * angles(cn.spin, cn.spin * 0.4, 90)
+					if not cn.flashed and now >= cn.redFlashAt then
+						cn.flashed = true
+						cn.part.Color = PALETTE.COIN_FLASH_RED
+						Core.playSFX("COIN_FLIP", 1.65, 0.90, "PARRY")
+						Core.spawnFlash(cn.pos, PALETTE.COIN_FLASH_RED, 0.55, 2.2, 0.14)
+					end
+					if now >= cn.autoFireAt then
+						autoRedReady = true
+					end
+				end
+			end
+			if autoRedReady and #coins > 0 then
+				local muzzle = getActiveMuzzlePos(STATE, hrp, useWeapon)
+				fireCoinChain(STATE, c, muzzle, PALETTE.COIN_FLASH_RED, PALETTE.BEAM_CORE, false, true)
+			end
+
+			-- Passo dos Nucleos Core Eject
+			local cores = STATE.custom.cores
+			for i = #cores, 1, -1 do
+				local cr = cores[i]
+				local age = now - cr.birth
+				if age >= cr.life or not cr.part or not cr.part.Parent then
+					table.remove(cores, i)
+					detonateCore(STATE, c, cr, false)
+				else
+					cr.vel = cr.vel + V(0, -50 * dtStep, 0)
+					local nextPos = cr.pos + cr.vel * dtStep
+					local hitWall = raycastSurface(cr.pos, nextPos - cr.pos)
+					local nearTarg = findNearestTargets(c, nextPos, 4.0)
+					if hitWall or #nearTarg > 0 then
+						cr.pos = hitWall and hitWall.Position or nearTarg[1].hrp.Position
+						table.remove(cores, i)
+						detonateCore(STATE, c, cr, false)
+					else
+						cr.pos = nextPos
+						cr.spin = (cr.spin + 540 * dtStep) % 360
+						cr.part.CFrame = C(cr.pos)
+						cr.ring.CFrame = C(cr.pos) * angles(cr.spin, cr.spin * 0.7, 0)
+					end
+				end
+			end
+
+			-- Passo dos Pregos (Overheat Nailgun)
+			local nails = STATE.custom.nails
+			for i = #nails, 1, -1 do
+				local nl = nails[i]
+				local age = now - nl.birth
+				if age >= nl.life or not nl.part or not nl.part.Parent then
+					if nl.part then pcall(function() nl.part:Destroy() end) end
+					table.remove(nails, i)
+				else
+					local stepVec = nl.vel * dtStep
+					local hitWall = raycastSurface(nl.pos, stepVec)
+					local hitTargs = findNearestTargets(c, nl.pos + stepVec * 0.5, 3.0)
+					if #hitTargs > 0 then
+						local targ = hitTargs[1]
+						Core.spawnFlash(targ.hrp.Position, nl.overheat and PALETTE.SHOTGUN_ORANGE or PALETTE.NAIL_AMBER, 0.35, 1.4, 0.08)
+						Core.applyF3XKnockback(targ.char, nl.vel, nl.overheat and OVERHEAT_KB or NAIL_KB)
+						if nl.overheat then
+							Core.addStyleBonus("+NAIL BURN", 45, PALETTE.SHOTGUN_ORANGE)
+						end
+						pcall(function() nl.part:Destroy() end)
+						table.remove(nails, i)
+					elseif hitWall then
+						Core.spawnFlash(hitWall.Position, PALETTE.YELLOW_NEON, 0.25, 1.0, 0.07)
+						pcall(function() nl.part:Destroy() end)
+						table.remove(nails, i)
+					else
+						nl.pos = nl.pos + stepVec
+						nl.part.CFrame = C(nl.pos, nl.pos + nl.vel)
+					end
+				end
+			end
+
+			-- Halo giratorio de ENRAGE sobre a cabeca (fiel ao ULTRAKILL!)
+			if isEnraged then
+				if not STATE.custom.enrageRing or not STATE.custom.enrageRing.Parent then
+					STATE.custom.enrageRing = makeFXPart(getFXFolder(), V(0.10 * S, 2.55 * S, 2.55 * S), PALETTE.RED_WING, Enum.Material.Neon, 0.42, "Cylinder")
+				end
+				local ringPos = hrp.Position + V(0, 2.4 * S, 0)
+				STATE.custom.enrageRing.CFrame = C(ringPos) * angles(90 + math.sin(t * 6) * 8, t * 180, 0)
+			elseif STATE.custom.enrageRing then
+				pcall(function() STATE.custom.enrageRing:Destroy() end)
+				STATE.custom.enrageRing = nil
+			end
+
+			-- Calculo de postura e orientacao de camera
 			local camPitch, camYawLocal = 0, 0
 			if CONFIG.ENABLE_HEAD_AIM_TRACKING and cam then
 				local camLocalLook = hrp.CFrame:VectorToObjectSpace(cam.CFrame.LookVector)
 				camPitch = clamp(math.asin(clamp(camLocalLook.Y, -0.85, 0.85)) * 180 / math.pi, -45, 55)
 				camYawLocal = clamp(math.atan2(-camLocalLook.X, -camLocalLook.Z) * 180 / math.pi, -35, 35)
 			end
-			cu.smPitch += (camPitch - cu.smPitch) * dampK(9, dt)
-			cu.smYaw += (camYawLocal - cu.smYaw) * dampK(7, dt)
-			local headPitch, headYaw = cu.smPitch, cu.smYaw
 
-			-- reverencia de entrada (1-4: Clair de Lune): cancelada ao mover, pular, dar dash ou atacar
-			if not cu.introStarted then
-				cu.introStarted = true
-				cu.introStartT = now
-				cu.introUntil = now + INTRO_DURATION
-			end
-			local introW = 0
-			if cu.introUntil > now then
-				local moved = STATE.walkBlend > 0.08 or STATE.dash.active or STATE.slide.active
-					or cu.knuckleAttack.active or cu.fireAttack.active or cu.swap.active
-					or (isAir and (now - cu.introStartT) > 0.25)
-				if moved then
-					cu.introUntil = 0
-				else
-					local p = 1 - (cu.introUntil - now) / INTRO_DURATION
-					introW = smoothstep(p / 0.35) * (1 - smoothstep((p - 0.65) / 0.35))
-				end
-			end
-
-			-- troca de arma (flip no meio do giro)
-			local sw = cu.swap
-			local swapP = 0
-			if sw.active then
-				swapP = clamp((now - sw.startTime) / (sw.duration or SWAP_DURATION), 0, 1)
-				if not sw.flipped and swapP >= 0.5 then
-					sw.flipped = true
-					cu.weapon = sw.target
-					cu.swapFlash = true
-				end
-				if swapP >= 1 then sw.active = false end
-			end
-			local swapLift = math.sin(swapP * math.pi)
-
-			-- estado de dash compartilhado (torso + asas)
-			local dashEnv = 0
-			if STATE.dash.active then
-				local dEl = now - STATE.dash.startTime
-				if dEl < CONFIG.DASH_DURATION then
-					dashEnv = math.sin((dEl / CONFIG.DASH_DURATION) * math.pi)
-				end
-			end
-
-			-- pulo extra / wall jump (impulso vertical subito no ar) e pouso
-			local prevVert = cu.prevVert
-			if isAir and cu.prevAir and (STATE.vertVel - prevVert) > 26 and not STATE.slam.active then
-				cu.wingKick = 1
-				Core.spawnFlash(hrp.Position, PALETTE.GREEN_WING, 0.8, 3.2, 0.14)
-			end
-			if cu.prevAir and not isAir and (now - cu.lastLandFx) > 0.30 then
-				local feet = hrp.Position - V(0, math.max(realSoleDepth - 0.15, 0), 0)
-				if cu.prevSlam then
-					cu.lastLandFx = now
-					Core.spawnImpactFlash(feet, PALETTE.KNUCKLE_BLAST, 2.4, 12.0, 0.30)
-					Core.spawnShockwaveRing(feet, V(0, 1, 0), PALETTE.RED_WING, 1.6, 24.0, 0.42)
-					Core.spawnShockwaveRing(feet, V(0, 1, 0), PALETTE.YELLOW_NEON, 1.0, 15.0, 0.34)
-					STATE.camShake = math.max(STATE.camShake, 0.70)
-					Core.triggerHitstop(0.07, PALETTE.RED_WING)
-					cu.landKick = 1
-					-- GROUND SLAM: onda radial arremessa os alvos proximos
-					local slamHits = findNearestMeleeTargets(c, feet, SLAM_RADIUS)
-					for _, h in ipairs(slamHits) do
-						local dir = h.hrp.Position - feet
-						if dir.Magnitude < 0.1 then dir = V(0, 1, 0) end
-						Core.applyF3XKnockback(h.char, dir, SLAM_KB)
-					end
-					if #slamHits > 0 then
-						Core.addStyleBonus("GROUND SLAM", 250, PALETTE.RED_WING)
-						Core.addStyleBonus("LAUNCHED", 150, PALETTE.GOLD_WING)
-					end
-				elseif STATE.landRecover > 0.45 or prevVert < -58 then
-					cu.lastLandFx = now
-					Core.spawnImpactFlash(feet, PALETTE.SILVER_TRIM, 1.2, 6.0, 0.22)
-					Core.spawnShockwaveRing(feet, V(0, 1, 0), PALETTE.SILVER_TRIM, 1.0, 11.0, 0.30)
-					STATE.camShake = math.max(STATE.camShake, 0.30)
-					cu.landKick = math.max(cu.landKick, 0.5)
-				end
-			end
-			cu.prevAir = isAir
-			cu.prevSlam = (STATE.slam.active and isAir) and true or false
-			cu.prevVert = STATE.vertVel
-			cu.wingKick = math.max(cu.wingKick - dt * 3.2, 0)
-
-			-- estado de enrage suavizado + pulso
-			local enraged = now < cu.enragedUntil
-			cu.rageSm += ((enraged and 1 or 0) - cu.rageSm) * dampK(8, dt)
-			local rageSm = cu.rageSm
-			local pulse = 0.5 + 0.5 * math.sin(t * (4 + 14 * rageSm))
-
-			-- aquecimento das armas / tambor
-			local useShotgun = (cu.weapon == "shotgun")
-			cu.heat = math.max(0, cu.heat - dt * (useShotgun and 0.55 or 0.9))
-			cu.drumSpin += (cu.drumTarget - cu.drumSpin) * dampK(18, dt)
-
-			-- ===== POSE BASE: duelo angulado + respiracao pesada =====
-			local breathe = math.sin(t * 1.7)
-			local weightShift = math.sin(t * 0.55)
-
-			local torsoY = groundOffsetY + breathe * 0.04 * idleWeight + math.abs(sinW) * 0.16 * STATE.walkBlend * (1 + STATE.sprintBlend * 0.4) - STATE.landRecover * 0.30
-			local idleYaw = (22 + weightShift * 2) * idleWeight
+			local torsoY = groundOffsetY
+				+ math.sin(t * (isEnraged and 4.0 or 2.5)) * 0.05 * idleWeight
+				+ math.abs(sinW) * 0.16 * STATE.walkBlend * (1 + STATE.sprintBlend * 0.4)
+				- STATE.landRecover * 0.30
+			local idleYaw = 14 * idleWeight
 			local walkTwist = cosW * (6 + STATE.sprintBlend * 7) * STATE.walkBlend
-			local torsoPitch = -STATE.localFwd * (8 + STATE.sprintBlend * 11) + (STATE.landRecover * -12) + STATE.airBlend * clamp(-STATE.vertVel * 0.35, -14, 16) - 3 * idleWeight + breathe * 0.8 * idleWeight
-			local torsoRoll = -STATE.localStrafe * 9 - STATE.turnRate * 1.4 + (3 + weightShift * 1.8) * idleWeight
+			local torsoPitch = -STATE.localFwd * (8 + STATE.sprintBlend * 11) + (STATE.landRecover * -12) + STATE.airBlend * clamp(-STATE.vertVel * 0.35, -14, 16)
+			local torsoRoll = -STATE.localStrafe * 9 - STATE.turnRate * 1.4
 
 			if STATE.slide.active and not isAir then
 				torsoY -= 1.50
@@ -1157,25 +1834,44 @@ return function(Core)
 			end
 
 			local dashTilt, dashRoll = 0, 0
-			if dashEnv > 0 then
-				dashTilt, dashRoll = STATE.dash.localDir.Z * 26 * dashEnv, -STATE.dash.localDir.X * 26 * dashEnv
-				torsoY -= 0.22 * dashEnv
+			if STATE.dash.active then
+				local dEl = now - STATE.dash.startTime
+				if dEl < CONFIG.DASH_DURATION then
+					local envD = math.sin((dEl / CONFIG.DASH_DURATION) * math.pi)
+					dashTilt, dashRoll = STATE.dash.localDir.Z * 26 * envD, -STATE.dash.localDir.X * 26 * envD
+					torsoY -= 0.22 * envD
+				end
 			end
 
-			local headRX = math.sin(t * 1.7 - 0.6) * 2.0 * idleWeight + headPitch * 0.70 - torsoPitch * 0.5
-			local headRY = (math.sin(t * 0.9) * 5.0 + math.sin(t * 0.37) * 4.0) * idleWeight + headYaw * 0.75 - idleYaw * 0.70
+			-- Impacto de Slam com cratera e detritos reais!
+			if STATE.custom.wasSlamming and not STATE.slam.active and not isAir then
+				local impactPos = hrp.Position - V(0, 2.2, 0)
+				Core.playSFX("PARRY", 0.72, 1.0)
+				Core.playSFX("SHATTER", 0.76, 1.0, "PARRY")
+				Core.spawnShockwaveRing(impactPos, V(0, 1, 0), PALETTE.RED_WING, 1.6, 16.5, 0.34)
+				Core.spawnImpactFlash(impactPos, PALETTE.RED_WING, 1.6, 8.2, 0.26)
+				spawnCraterDebris(STATE, hrp.Position, 4.8, 10, PALETTE.RED_WING)
+				Core.addStyleBonus("+SLAM SHOCKWAVE", 190, PALETTE.RED_WING)
+				STATE.camShake = math.max(STATE.camShake, 0.88)
+				STATE.fovKick = math.max(STATE.fovKick, 12)
+				for _, hit in ipairs(findNearestTargets(c, hrp.Position, 15.0)) do
+					Core.applyF3XKnockback(hit.char, hit.hrp.Position - hrp.Position, SLAM_KB)
+				end
+			end
+			STATE.custom.wasSlamming = STATE.slam.active
+
+			local headRX = math.sin(t * 2.5 - 0.6) * 2.5 * idleWeight + camPitch * 0.68 - torsoPitch * 0.5
+			local headRY = math.sin(t * 0.9) * 6.0 * idleWeight + camYawLocal * 0.65 - idleYaw * 0.5
 			local headRZ = -torsoRoll * 0.4
 
-			local stride = 34 + STATE.sprintBlend * 22
-			local fwdC = clamp(STATE.localFwd, -1, 1.4)
-			local lHipRX = (18 * idleWeight) + (sinW * stride * STATE.walkBlend * fwdC)
-			local rHipRX = (-20 * idleWeight) - (sinW * stride * STATE.walkBlend * fwdC)
-			local lHipRZ = (-6 * idleWeight) + (sinW * 24 * STATE.walkBlend * STATE.localStrafe)
-			local rHipRZ = (7 * idleWeight) - (sinW * 24 * STATE.walkBlend * STATE.localStrafe)
-			local lHipRY, rHipRY = 12 * idleWeight, -20 * idleWeight
+			local lHipRX = (12 * idleWeight) + (sinW * (34 + STATE.sprintBlend * 22) * STATE.walkBlend * clamp(STATE.localFwd, -1, 1.4))
+			local rHipRX = (-14 * idleWeight) - (sinW * (34 + STATE.sprintBlend * 22) * STATE.walkBlend * clamp(STATE.localFwd, -1, 1.4))
+			local lHipRZ = (-5 * idleWeight) + (sinW * 24 * STATE.walkBlend * STATE.localStrafe)
+			local rHipRZ = (5 * idleWeight) - (sinW * 24 * STATE.walkBlend * STATE.localStrafe)
+			local lHipRY, rHipRY = 8 * idleWeight, -8 * idleWeight
 
-			local lKneeRX = -8 - 8 * idleWeight - math.max(0, sinW) * (36 + STATE.sprintBlend * 20) * STATE.walkBlend
-			local rKneeRX = -8 - 14 * idleWeight - math.max(0, -sinW) * (36 + STATE.sprintBlend * 20) * STATE.walkBlend
+			local lKneeRX = -8 - math.max(0, sinW) * (36 + STATE.sprintBlend * 20) * STATE.walkBlend
+			local rKneeRX = -8 - math.max(0, -sinW) * (36 + STATE.sprintBlend * 20) * STATE.walkBlend
 			local lAnkleRX = 4 + (sinW * 14 * STATE.walkBlend)
 			local rAnkleRX = 4 - (sinW * 14 * STATE.walkBlend)
 
@@ -1186,18 +1882,14 @@ return function(Core)
 				lAnkleRX, rAnkleRX = -24, 18
 			elseif STATE.airBlend > 0.01 then
 				if STATE.slam.active then
-					lHipRX = lerp(lHipRX, 64, STATE.airBlend)
-					rHipRX = lerp(rHipRX, 70, STATE.airBlend)
+					lHipRX, rHipRX = lerp(lHipRX, 64, STATE.airBlend), lerp(rHipRX, 70, STATE.airBlend)
 					lHipRZ, rHipRZ = lerp(lHipRZ, -6, STATE.airBlend), lerp(rHipRZ, 6, STATE.airBlend)
-					lKneeRX = lerp(lKneeRX, -98, STATE.airBlend)
-					rKneeRX = lerp(rKneeRX, -106, STATE.airBlend)
+					lKneeRX, rKneeRX = lerp(lKneeRX, -98, STATE.airBlend), lerp(rKneeRX, -106, STATE.airBlend)
 					lAnkleRX, rAnkleRX = lerp(lAnkleRX, 28, STATE.airBlend), lerp(rAnkleRX, 28, STATE.airBlend)
 				elseif STATE.isGliding then
-					lHipRX = lerp(lHipRX, 16, STATE.airBlend)
-					rHipRX = lerp(rHipRX, 26, STATE.airBlend)
+					lHipRX, rHipRX = lerp(lHipRX, 16, STATE.airBlend), lerp(rHipRX, 26, STATE.airBlend)
 					lHipRZ, rHipRZ = lerp(lHipRZ, -10, STATE.airBlend), lerp(rHipRZ, 10, STATE.airBlend)
-					lKneeRX = lerp(lKneeRX, -26, STATE.airBlend)
-					rKneeRX = lerp(rKneeRX, -44, STATE.airBlend)
+					lKneeRX, rKneeRX = lerp(lKneeRX, -26, STATE.airBlend), lerp(rKneeRX, -44, STATE.airBlend)
 					lAnkleRX, rAnkleRX = lerp(lAnkleRX, 22, STATE.airBlend), lerp(rAnkleRX, 22, STATE.airBlend)
 				else
 					local riseT = clamp((STATE.vertVel + 16) / 40, 0, 1)
@@ -1210,15 +1902,14 @@ return function(Core)
 				end
 			end
 
-			-- braco esquerdo (knuckleblaster) em guarda alta no idle; direito mira a arma
-			local lArmRX = (30 + math.sin(t * 1.7 + 0.5) * 2.5) * idleWeight - (sinW * (26 + STATE.sprintBlend * 24) * STATE.walkBlend)
-			local lArmRY = 14 * idleWeight
-			local lArmRZ = (-12 - math.sin(t * 1.7) * 1.5) * idleWeight - STATE.airBlend * 28
+			local lArmRX = (-14 + math.sin(t * 2.5 + 0.5) * 3.5) * idleWeight - (sinW * (26 + STATE.sprintBlend * 24) * STATE.walkBlend)
+			local lArmRY = 10 * idleWeight
+			local lArmRZ = (-11 - math.sin(t * 1.8) * 1.5) * idleWeight - STATE.airBlend * 28
 
-			local rArmRX = (80 + math.sin(t * 1.7) * 2.0) * idleWeight + (34 + cosW * 8) * STATE.walkBlend + (STATE.sprintBlend * 14) + camPitch * 0.7
-			local rArmRY = (-12 * idleWeight) + camYawLocal * 0.35
-			local rArmRZ = 6 * idleWeight + STATE.airBlend * 16
-			local lElbowRX, rElbowRX = lerp(26, 84, idleWeight), 18
+			local rArmRX = (78 + math.sin(t * 2.5) * 2.5) * idleWeight + (38 + cosW * 8) * STATE.walkBlend + (STATE.sprintBlend * 14) + camPitch * 0.72
+			local rArmRY = (-10 * idleWeight) + camYawLocal * 0.35
+			local rArmRZ = 6 * idleWeight + STATE.airBlend * 14
+			local lElbowRX, rElbowRX = 26, 14
 			local lWristRX, lWristRY, lWristRZ = 0, 0, 0
 			local rWristRX, rWristRY, rWristRZ = 0, 0, 0
 			local torsoYawMod = 0
@@ -1230,225 +1921,194 @@ return function(Core)
 				rArmRX, rElbowRX = 54 + camPitch * 0.4, 58
 			end
 
-			-- animacao de troca de arma (braco levanta e dobra durante o giro)
-			if swapLift > 0 then
-				rArmRX += 14 * swapLift
-				rElbowRX += 22 * swapLift
-			end
-
-			-- reverencia de entrada: torso inclinado, cabeca baixa, braco da arma recolhido no peito
-			if introW > 0 then
-				torsoPitch -= 24 * introW
-				idleYaw *= (1 - 0.6 * introW)
-				headRX -= 10 * introW
-				headRZ += 5 * introW
-				lArmRX = lerp(lArmRX, -30, introW)
-				lArmRZ = lerp(lArmRZ, -4, introW)
-				lElbowRX = lerp(lElbowRX, 40, introW)
-				rArmRX = lerp(rArmRX, 50, introW)
-				rArmRZ = lerp(rArmRZ, -25, introW)
-				rElbowRX = lerp(rElbowRX, 105, introW)
-				lHipRX, rHipRX = lerp(lHipRX, 4, introW), lerp(rHipRX, -4, introW)
-				lHipRY, rHipRY = lerp(lHipRY, 0, introW), lerp(rHipRY, 0, introW)
-			end
-
-			-- ===== KNUCKLEBLASTER: pistoes + brilho =====
-			local ka = cu.knuckleAttack
-			local ekn = now - ka.lastUsed
-			local knPiston, knGlow = 0, 0.22 + 0.06 * math.sin(t * 2.2)
-			if ka.lastUsed > 0 then
-				if ekn < 0.11 then
-					local k = easeOutQuad(ekn / 0.11)
-					knPiston, knGlow = -k, lerp(0.30, 0.80, k)
-				elseif ekn < 0.30 then
-					local k = easeOutQuad((ekn - 0.11) / 0.19)
-					knPiston, knGlow = lerp(-1, 1.15, k), 1
-				elseif ekn < 1.30 then
-					local k = easeOutQuad((ekn - 0.30) / 1.00)
-					knPiston, knGlow = lerp(1.15, 0, k), lerp(1, 0.22, k)
-				end
-			end
-
+			-- Animacao do KNUCKLEBLASTER (+ ejecao de cartuchos + onda de choque)
+			local ka = STATE.custom.knuckleAttack
 			if ka.active then
 				local el = now - ka.startTime
-				-- triggers garantidos mesmo sob queda de FPS
-				if not ka.hitTriggered and el >= 0.14 then
-					ka.hitTriggered = true
-					local fistWorld = (hrp.CFrame * C(-1.1 * S, 0.5 * S, -2.6 * S)).Position
-					ka.fistPos = fistWorld
-					local hits = findNearestMeleeTargets(c, fistWorld, KNUCKLE_RANGE)
-					if #hits > 0 then
-						ka.directChar = hits[1].char
-						triggerEnrage(cu, now)
-						Core.playSFX("PARRY", 0.78, 1.15)
-						Core.triggerHitstop(0.13, PALETTE.KNUCKLE_BLAST)
-						Core.spawnImpactFlash(fistWorld, PALETTE.KNUCKLE_BLAST, 1.8, 9.0, 0.30)
-						Core.spawnShockwaveRing(fistWorld, hrp.CFrame.LookVector, PALETTE.KNUCKLE_BLAST, 1.4, 12.0, 0.32)
-						Core.addStyleBonus("KNUCKLEBLASTER", 300, PALETTE.KNUCKLE_BLAST)
-						awardContextBonuses(STATE, cu, now, hits[1].char)
-						for i, h in ipairs(hits) do
-							local kbPower = (i == 1) and KNUCKLE_DIRECT_KB or KNUCKLE_AOE_KB
-							local dir = h.hrp.Position - hrp.Position
-							if dir.Magnitude < 0.1 then dir = hrp.CFrame.LookVector end
-							Core.applyF3XKnockback(h.char, dir, kbPower)
-						end
-					else
-						Core.playSFX("PUNCH", 0.75, 1.1, "PARRY")
-						Core.spawnImpactFlash(fistWorld, PALETTE.KNUCKLE_BLAST, 1.2, 6.5, 0.24)
-						Core.spawnShockwaveRing(fistWorld, hrp.CFrame.LookVector, PALETTE.KNUCKLE_BLAST, 1.0, 8.5, 0.26)
-					end
-				end
+				if el < 0.12 then
+					local k = easeOutQuad(el / 0.12)
+					lArmRX, lArmRY, lArmRZ = lerp(lArmRX, -48, k), lerp(lArmRY, 28, k), lerp(lArmRZ, -24, k)
+					torsoYawMod -= 28 * k
+				elseif el < 0.32 then
+					local k = easeOutBack((el - 0.12) / 0.14)
+					lArmRX, lArmRY, lArmRZ = lerp(-48, 98, k), lerp(28, -14, k), lerp(-24, 6, k)
+					lElbowRX = lerp(lElbowRX, 4, k)
+					lWristRX = lerp(lWristRX, 8, k)
+					rArmRX = lerp(rArmRX, 18, k)
+					torsoYawMod += 38 * k
+					torsoPitch -= 16 * k
 
-				if not ka.blastTriggered and el >= 0.36 then
-					ka.blastTriggered = true
-					local bp = ka.fistPos or (hrp.CFrame * C(-1.1 * S, 0.5 * S, -2.6 * S)).Position
-					local fwd = hrp.CFrame.LookVector
-					Core.playSFX("SHATTER", 0.85, 0.65, "COIN_FLIP")
-					Core.spawnImpactFlash(bp, PALETTE.KNUCKLE_BLAST, 2.6, 14.0, 0.34)
-					Core.spawnShockwaveRing(bp, fwd, PALETTE.KNUCKLE_BLAST, 2.2, 22.0, 0.46)
-					Core.spawnShockwaveRing(bp, V(0, 1, 0), PALETTE.YELLOW_NEON, 1.4, 15.0, 0.38)
-					STATE.camShake = math.max(STATE.camShake, 0.62)
-					STATE.fovKick = math.max(STATE.fovKick, 7)
-					local blasted = 0
-					for _, h in ipairs(findNearestMeleeTargets(c, bp, KNUCKLE_BLAST_RADIUS)) do
-						if h.char ~= ka.directChar then
-							local dir = h.hrp.Position - bp
-							if dir.Magnitude < 0.1 then dir = fwd end
-							Core.applyF3XKnockback(h.char, dir, KNUCKLE_AOE_KB)
-							blasted += 1
+					if not ka.hitTriggered and el >= 0.15 then
+						ka.hitTriggered = true
+						local fistWorld = (hrp.CFrame * C(-1.0 * S, 0.5 * S, -2.7 * S)).Position
+						local hits = findNearestTargets(c, fistWorld, KNUCKLE_RANGE)
+						local blastOrigin = STATE.custom.lastLeftHandCF and (STATE.custom.lastLeftHandCF * KB_BARREL_LOCAL).Position or fistWorld
+						Core.spawnImpactFlash(blastOrigin, PALETTE.KNUCKLE_BLAST, 1.5, 8.2, 0.28)
+						Core.spawnShockwaveRing(blastOrigin, hrp.CFrame.LookVector, PALETTE.KNUCKLE_BLAST, 1.2, 11.5, 0.30)
+						-- Ejeta 2 cartuchos vermelhos do antebraco!
+						local ejectDir = (-hrp.CFrame.RightVector * 0.85 + hrp.CFrame.UpVector * 0.55).Unit
+						spawnShellCasing(STATE, C(blastOrigin), ejectDir, true)
+						spawnShellCasing(STATE, C(blastOrigin + V(0, 0.2, 0)), ejectDir + V(0, 0.2, 0), true)
+
+						if #hits > 0 then
+							STATE.custom.enragedUntil = math.max(STATE.custom.enragedUntil, now + 4.5)
+							Core.playSFX("PARRY", 0.78, 1.15)
+							Core.triggerHitstop(0.12, PALETTE.KNUCKLE_BLAST)
+							Core.addStyleBonus("+KNUCKLEBLASTER", 300, PALETTE.KNUCKLE_BLAST)
+							if not isAir then spawnCraterDebris(STATE, fistWorld, 3.8, 7, PALETTE.KNUCKLE_BLAST) end
+							for i, h in ipairs(hits) do
+								Core.applyF3XKnockback(h.char, h.hrp.Position - hrp.Position, (i == 1) and KNUCKLE_DIR_KB or KNUCKLE_AOE_KB)
+							end
+						else
+							Core.playSFX("PUNCH", 0.76, 1.10, "PARRY")
 						end
 					end
-					if blasted > 0 then
-						Core.addStyleBonus("SHOCKWAVE", 120 + 60 * math.min(blasted, 3), PALETTE.KNUCKLE_BLAST)
+				elseif el < 0.58 then
+					local k = easeOutQuad((el - 0.32) / 0.26)
+					lArmRX, lArmRY, lArmRZ = lerp(98, lArmRX, k), lerp(-14, lArmRY, k), lerp(6, lArmRZ, k)
+					torsoYawMod += 38 * (1 - k)
+					if not ka.blastTriggered and el >= 0.38 then
+						ka.blastTriggered = true
+						Core.playSFX("SHATTER", 0.88, 0.70, "COIN_FLIP")
 					end
-				end
-
-				if el < 0.11 then
-					local k = easeOutQuad(el / 0.11)
-					lArmRX, lArmRY, lArmRZ = lerp(lArmRX, -46, k), lerp(lArmRY, 28, k), lerp(lArmRZ, -26, k)
-					torsoYawMod -= 26 * k
-				elseif el < 0.30 then
-					local k = easeOutBack(clamp((el - 0.11) / 0.19, 0, 1))
-					lArmRX, lArmRY, lArmRZ = lerp(-46, 102, k), lerp(28, -16, k), lerp(-26, 8, k)
-					lElbowRX = lerp(lElbowRX, 6, k)
-					lWristRX = lerp(lWristRX, 14, k)
-					rArmRX = lerp(rArmRX, 14, k)
-					torsoYawMod += 36 * k
-					torsoPitch -= 14 * k
-				elseif el < 0.56 then
-					local k = easeOutQuad((el - 0.30) / 0.26)
-					lArmRX, lArmRY, lArmRZ = lerp(102, lArmRX, k), lerp(-16, lArmRY, k), lerp(8, lArmRZ, k)
-					lElbowRX = lerp(6, lElbowRX, k)
-					lWristRX = lerp(14, 0, k)
-					rArmRX = lerp(14, rArmRX, k)
-					torsoYawMod += 36 * (1 - k)
-					torsoPitch -= 14 * (1 - k)
 				else
 					ka.active = false
 				end
 			end
 
-			-- ===== DISPARO: recuo em duas fases (sem snap de entrada/saida) =====
-			local fa = cu.fireAttack
+			-- Animacao e fisica do WHIPLASH GRAPPLE
+			local wl = STATE.custom.whiplash
+			local hideWhipTipInHand = false
+			if wl.active then
+				hideWhipTipInHand = true
+				local el = now - wl.startTime
+				lArmRX, lElbowRX, lWristRX = 92 + camPitch * 0.65, 6, -6
+				torsoPitch -= 10
+				local palmCF = STATE.custom.lastLeftHandCF or (hrp.CFrame * C(-1.0, 0.5, -1.6))
+				local palmPos = (palmCF * WL_PALM_LOCAL).Position
+				local tHRP = wl.targetChar and Core.getTargetRoot(wl.targetChar)
+				local destPos = tHRP and tHRP.Position or wl.anchorPos
+
+				if not wl.reeling then
+					local k = clamp(el / 0.14, 0, 1)
+					wl.spearPos = palmPos:Lerp(destPos, k)
+					if k >= 1 then
+						wl.reeling = true
+						Core.playSFX("PARRY", 1.28, 0.90)
+						Core.spawnFlash(destPos, PALETTE.WHIPLASH_TIP, 0.9, 3.6, 0.16)
+						if wl.targetChar then
+							Core.addStyleBonus("+WHIPLASHED", 190, PALETTE.WHIPLASH_TIP)
+						end
+					end
+				else
+					wl.spearPos = destPos
+					local toDest = destPos - hrp.Position
+					if toDest.Magnitude <= 6.8 or el >= 0.85 then
+						wl.active = false
+						wl.reeling = false
+						hrp.AssemblyLinearVelocity = hrp.AssemblyLinearVelocity * 0.4 + V(0, 18, 0)
+					else
+						hrp.AssemblyLinearVelocity = toDest.Unit * 98
+					end
+				end
+
+				-- Cabo verde esticado + ponteira de lanca em FX local
+				if not STATE.custom.whipCable or not STATE.custom.whipCable.Parent then
+					STATE.custom.whipCable = makeFXPart(getFXFolder(), V(0.10 * S, 0.10 * S, 1), PALETTE.WHIPLASH_TIP, Enum.Material.Neon, 0.10, "Normal")
+					STATE.custom.whipHead = makeFXPart(getFXFolder(), V(0.24 * S, 0.24 * S, 0.85 * S), PALETTE.WHIPLASH_TIP, Enum.Material.Neon, 0.00, "Normal")
+				end
+				local delta = wl.spearPos - palmPos
+				local dist = math.max(0.2, delta.Magnitude)
+				STATE.custom.whipCable.Size = V(0.09 * S, 0.09 * S, dist)
+				STATE.custom.whipCable.CFrame = C(palmPos:Lerp(wl.spearPos, 0.5), wl.spearPos)
+				STATE.custom.whipHead.CFrame = C(wl.spearPos, wl.spearPos + delta.Unit)
+			elseif STATE.custom.whipCable then
+				pcall(function() STATE.custom.whipCable:Destroy() end)
+				pcall(function() STATE.custom.whipHead:Destroy() end)
+				STATE.custom.whipCable = nil
+				STATE.custom.whipHead = nil
+			end
+
+			-- Recuo de disparo & spin de troca de arma [R]
+			local fa = STATE.custom.fireAttack
 			local fpRecoil = 0
-			cu.pump = 0
 			if fa.active then
 				local el = now - fa.startTime
-				local isShot = (fa.weapon == "shotgun")
-				local totalDur = isShot and 0.36 or (fa.charged and 0.32 or 0.24)
+				local totalDur = (fa.weapon == "shotgun") and 0.34 or (fa.weapon == "nailgun" and 0.12 or 0.24)
 				if el < totalDur then
-					local fireBlend = pulseEnv(el, 0.04, totalDur - 0.04)
-					local aimArmRX = 92 + camPitch * 0.65
-					if isShot then
-						local kick = pulseEnv(el, 0.07, 0.20)
-						local rack = (el > 0.12) and math.sin(clamp((el - 0.12) / 0.22, 0, 1) * math.pi) or 0
-						local om = fa.overcharge and 1.3 or 1
-						rArmRX = lerp(rArmRX, aimArmRX, fireBlend) + 46 * kick * om
-						rElbowRX = lerp(rElbowRX, 16, fireBlend) + 26 * kick * om + 18 * rack
-						rWristRX = 22 * kick * om - 8 * rack
-						torsoPitch += 6 * kick * om
-						cu.pump = rack
-						fpRecoil = 34 * kick * om + 8 * rack
-					else
-						local snap = pulseEnv(el, 0.045, 0.14)
-						local cm = fa.charged and 1.45 or 1
-						rArmRX = lerp(rArmRX, aimArmRX, fireBlend) + 18 * snap * cm
-						rElbowRX = lerp(rElbowRX, 18, fireBlend) + 10 * snap * cm
-						rWristRX = 34 * snap * cm
-						fpRecoil = 24 * snap * cm
-					end
+					local k = el / totalDur
+					local peak = fa.recoilPeak or 24
+					local rec = (k < 0.32) and (peak * easeOutQuad(k / 0.32)) or (peak * (1 - easeOutQuad((k - 0.32) / 0.68)))
+					rArmRX = 90 + camPitch * 0.68 + rec
+					rElbowRX = 12 + rec * 0.35
+					fpRecoil = rec
 				else
 					fa.active = false
 				end
 			end
 
-			-- ===== CADEIA DE CFRAMES =====
+			local swapSpin = 0
+			local swapAge = now - STATE.custom.swapAt
+			if swapAge < 0.22 then
+				swapSpin = (1 - easeOutQuad(swapAge / 0.22)) * 360
+			end
+
+			-- Hierarquia de CFrames em 3a pessoa
 			local torsoCF = hrp.CFrame * C(0, torsoY, 0) * angles(torsoPitch + dashTilt, idleYaw + walkTwist + torsoYawMod, torsoRoll + dashRoll)
-			local chestCF = torsoCF * C(0, V2_CHEST_OFFSET + breathe * 0.014 * S * idleWeight, 0) * angles(breathe * 1.1 * idleWeight, 0, 0)
+			local chestCF = torsoCF * C(0, V2_CHEST_OFFSET, 0)
 			local abdomenCF = torsoCF * C(0, V2_ABDOMEN_OFFSET, 0) * angles(torsoPitch * 0.3, -walkTwist * 0.35, torsoRoll * 0.25)
 			local pelvisCF = torsoCF * C(0, V2_PELVIS_OFFSET, 0) * angles(-torsoPitch * 0.18, 0, -torsoRoll * 0.35)
 
-			local shoulderLCF = chestCF * C(-1.12 * S, 0.24 * S, 0) * angles(lArmRX, lArmRY, lArmRZ)
-			local shoulderRCF = chestCF * C(1.12 * S, 0.24 * S, 0) * angles(rArmRX, rArmRY, rArmRZ)
+			local shoulderLCF = chestCF * C(-V2_SHOULDER_X, V2_SHOULDER_Y, 0) * angles(lArmRX, lArmRY, lArmRZ)
+			local shoulderRCF = chestCF * C(V2_SHOULDER_X, V2_SHOULDER_Y, 0) * angles(rArmRX, rArmRY, rArmRZ)
 			local elbowLCF = shoulderLCF * C(0, -V2_UPPER_ARM_LEN, 0) * angles(lElbowRX, 0, 0)
 			local elbowRCF = shoulderRCF * C(0, -V2_UPPER_ARM_LEN, 0) * angles(rElbowRX, 0, 0)
 			local wristLCF = elbowLCF * C(0, -V2_FOREARM_LEN, 0) * angles(lWristRX, lWristRY, lWristRZ)
 			local wristRCF = elbowRCF * C(0, -V2_FOREARM_LEN, 0) * angles(rWristRX, rWristRY, rWristRZ)
 
-			local hipLCF = pelvisCF * C(-0.48 * S, V2_HIP_Y, 0) * angles(lHipRX, lHipRY, lHipRZ)
-			local hipRCF = pelvisCF * C(0.48 * S, V2_HIP_Y, 0) * angles(rHipRX, rHipRY, rHipRZ)
+			local hipLCF = pelvisCF * C(-V2_HIP_X, V2_HIP_Y, 0) * angles(lHipRX, lHipRY, lHipRZ)
+			local hipRCF = pelvisCF * C(V2_HIP_X, V2_HIP_Y, 0) * angles(rHipRX, rHipRY, rHipRZ)
 			local kneeLCF = hipLCF * C(0, -V2_THIGH_LEN, 0) * angles(lKneeRX, 0, 0)
 			local kneeRCF = hipRCF * C(0, -V2_THIGH_LEN, 0) * angles(rKneeRX, 0, 0)
 			local ankleLCF = kneeLCF * C(0, -V2_SHIN_LEN, 0) * angles(lAnkleRX, 0, 0)
 			local ankleRCF = kneeRCF * C(0, -V2_SHIN_LEN, 0) * angles(rAnkleRX, 0, 0)
 
-			-- ventilacao do knuckleblaster apos o impacto (inclusive se acabou de finalizar)
-			if ka.lastUsed > 0 and not ka.ventTriggered and (now - ka.startTime) >= 0.40 then
-				ka.ventTriggered = true
-				local ventPos = (elbowLCF * C(0, -0.35 * S, 0.5 * S)).Position
-				Core.spawnFlash(ventPos, EXTRA.HOT_WHITE, 0.5, 2.0, 0.22)
-				Core.spawnFlash(ventPos, PALETTE.SHOTGUN_ORANGE, 0.8, 2.8, 0.30)
-			end
-
-			-- ===== VIEWMODEL EM PRIMEIRA PESSOA =====
+			-- VIEWMODEL DE 1a PESSOA CORRIGIDO (cano alinhado reto no centro da tela!)
 			if inFP and cam and STATE.fpArms then
-				local sprint = STATE.sprintBlend
-				cu.fpSway += (clamp(-STATE.turnRate * 0.010, -0.10, 0.10) - cu.fpSway) * dampK(8, dt)
-				local bobX = cosW * 0.035 * STATE.walkBlend
-				local bobY = math.abs(sinW) * 0.045 * STATE.walkBlend
-				local idleBreath = breathe * 0.012 * idleWeight
-				local landDip = STATE.landRecover * 0.18
+				local bobX = cosW * 0.03 * STATE.walkBlend
+				local bobY = math.abs(sinW) * 0.04 * STATE.walkBlend
 
-				-- recuo/balanco cinetico: dash empurra e inclina, slide deita de lado, slam amassa no pouso
-				local dashX = STATE.dash.localDir.X
-				local camBase = cam.CFrame
-					* C(cu.fpSway - dashX * 0.06 * dashEnv,
-						-0.98 * S - landDip + idleBreath - sprint * 0.05 - cu.slideSm * 0.07 - cu.landKick * 0.22,
-						0.12 - sprint * 0.10 + dashEnv * 0.14 + cu.landKick * 0.10)
-					* angles(-sprint * 6 + dashEnv * 4 + cu.landKick * 10, 0,
-						sprint * 7 - cu.fpSway * 40 + cu.slideSm * 9 - dashX * 8 * dashEnv)
+				-- Punho direito fixo no canto inferior direito apontando exatamente para -Z da camera
+				local rGoalWrist = cam.CFrame * C(0.68 + bobX, -0.58 - bobY + fpRecoil * 0.004, -1.28 + fpRecoil * 0.008)
+				wristRCF = rGoalWrist * angles(88 + fpRecoil * 0.85, 0, 0)
+				elbowRCF = wristRCF * C(0, V2_FOREARM_LEN, 0) * angles(-24, 0, 0)
+				shoulderRCF = elbowRCF * C(0, V2_UPPER_ARM_LEN, 0) * angles(-10, 0, 0)
 
-				-- envelope do soco: recua, projeta, volta
-				local pr = 0
+				-- Braco esquerdo: estendido reto para frente no Knuckleblaster / Whiplash!
+				local punchK = 0
 				if ka.active then
 					local el = now - ka.startTime
-					if el < 0.11 then
-						pr = -0.4 * easeOutQuad(el / 0.11)
-					elseif el < 0.30 then
-						pr = lerp(-0.4, 1.0, easeOutBack(clamp((el - 0.11) / 0.19, 0, 1)))
-					elseif el < 0.56 then
-						pr = lerp(1.0, 0, easeOutQuad((el - 0.30) / 0.26))
+					if el < 0.12 then
+						punchK = -0.55 * easeOutQuad(el / 0.12)
+					elseif el < 0.32 then
+						punchK = lerp(-0.55, 1.0, easeOutBack((el - 0.12) / 0.14))
+					else
+						punchK = 1.0 * (1 - clamp((el - 0.32) / 0.24, 0, 1))
 					end
+				elseif wl.active then
+					punchK = 0.85
 				end
-
-				shoulderRCF = camBase * C(0.44 * S + bobX, 0.12 - bobY - 0.28 * swapLift, 0.22) * angles(58 + fpRecoil * 0.5 - 12 * swapLift, 26, -14)
-				elbowRCF = shoulderRCF * C(0, -V2_UPPER_ARM_LEN, 0) * angles(52 + fpRecoil, 0, 6)
-				wristRCF = elbowRCF * C(0, -V2_FOREARM_LEN, 0) * angles(-46 + fpRecoil * 0.4 + rWristRX * 0.5, 8, -10)
-
-				shoulderLCF = camBase * C(-0.44 * S - bobX + 0.50 * pr, 0.10 - bobY + 0.42 * pr, 0.18 - 1.15 * pr) * angles(62 + 30 * pr, -24 + 26 * pr, 14 - 16 * pr)
-				elbowLCF = shoulderLCF * C(0, -V2_UPPER_ARM_LEN, 0) * angles(46 - 42 * pr, 0, -8)
-				wristLCF = elbowLCF * C(0, -V2_FOREARM_LEN, 0) * angles(-38 + 20 * pr, -6, 10)
+				local lGoalWrist = cam.CFrame * C(
+					lerp(-0.78, -0.20, math.max(0, punchK)) - bobX,
+					lerp(-0.74, -0.24, math.max(0, punchK)) - bobY,
+					lerp(-1.12, -2.05, punchK)
+				)
+				wristLCF = lGoalWrist * angles(90, 0, 0)
+				elbowLCF = wristLCF * C(0, V2_FOREARM_LEN, 0) * angles(lerp(-32, -4, math.max(0, punchK)), 0, 0)
+				shoulderLCF = elbowLCF * C(0, V2_UPPER_ARM_LEN, 0) * angles(-8, 0, 0)
 			end
+
+			STATE.custom.lastLeftHandCF = wristLCF
 
 			local J = {
 				lUpperArm = shoulderLCF, rUpperArm = shoulderRCF,
@@ -1459,290 +2119,203 @@ return function(Core)
 				lFoot = ankleLCF, rFoot = ankleRCF,
 			}
 
+			local headCF = chestCF * C(0, 1.06 * S, -0.05 * S) * angles(headRX, headRY, headRZ)
 			local cfs = {
 				chest = chestCF, abdomen = abdomenCF, pelvis = pelvisCF,
 				["Torso"] = torsoCF,
-				["Head"] = chestCF * C(0, 1.06 * S, -0.06 * S) * angles(headRX, headRY, headRZ),
+				["Head"] = headCF,
 				["Left Arm"] = wristLCF,
 				["Right Arm"] = wristRCF,
 				["Left Leg"] = ankleLCF,
 				["Right Leg"] = ankleRCF,
 			}
 
-			-- ===== CORES / BRILHOS DINAMICOS =====
-			local d = cu.dyn
-			local accentBase = PALETTE.YELLOW_NEON:Lerp(EXTRA.RAGE_TRIM, rageSm)
-			d.accentCol = accentBase:Lerp(EXTRA.HOT_WHITE, 0.10 * pulse * (0.4 + rageSm))
-			d.eyeCol = accentBase:Lerp(EXTRA.HOT_WHITE, 0.10 + 0.30 * pulse * (0.35 + 0.65 * rageSm))
-			d.eyeBright = 1.1 + 0.5 * pulse + 2.2 * rageSm
-
-			local thrustLevel = clamp(
-				STATE.airBlend * 0.55 + STATE.sprintBlend * 0.35
-				+ (STATE.dash.active and 0.8 or 0)
-				+ ((STATE.slam.active and isAir) and 0.6 or 0)
-				+ (STATE.slide.active and 0.4 or 0), 0, 1)
-			d.thrustCol = EXTRA.THRUST_DIM:Lerp(EXTRA.THRUST_HOT:Lerp(EXTRA.THRUST_RAGE, rageSm), thrustLevel)
-
-			d.knGlowCol = EXTRA.KNUCKLE_DIM:Lerp(PALETTE.KNUCKLE_BLAST, clamp(knGlow * 1.4, 0, 1)):Lerp(EXTRA.KNUCKLE_HOT, clamp((knGlow - 0.7) / 0.3, 0, 1))
-			d.knShellCol = EXTRA.SHELL_DIM:Lerp(PALETTE.SHOTGUN_ORANGE, clamp(knGlow * 1.3, 0, 1)):Lerp(EXTRA.HOT_WHITE, clamp((knGlow - 0.8) / 0.2, 0, 1) * 0.8)
-
-			local curCD = (useShotgun and SHOTGUN_COOLDOWN or PIERCER_COOLDOWN) * (enraged and ENRAGE_CD_MULT or 1)
-			local chargeFrac = clamp((now - cu.lastFire[cu.weapon]) / curCD, 0, 1)
-			d.charge = chargeFrac
-			d.heat = cu.heat
-			d.pump = cu.pump
-			d.drumSpin = cu.drumSpin
-
-			-- ===== APLICACAO NAS PARTES =====
 			local B = STATE.buckets
 			local fpBodyHide = inFP and 1 or 0
+			local armHide = (inFP and not STATE.fpArms) and 1 or 0
 
+			-- Aplica cabeca, corpo, core
 			for _, hp in ipairs(B.v2head or {}) do
 				if hp.part and hp.part.Parent then
-					hp.targetCF = cfs["Head"] * hp.relCF
+					hp.targetCF = headCF * hp.relCF
 					hp.part.CFrame = hp.targetCF
 					hp.part.LocalTransparencyModifier = fpBodyHide
-					if hp.tag then applyDyn(hp, d) end
 				end
 			end
-
 			for _, cp in ipairs(B.v2chest or {}) do
 				if cp.part and cp.part.Parent and cfs[cp.key] then
 					cp.targetCF = cfs[cp.key] * cp.relCF
 					cp.part.CFrame = cp.targetCF
 					cp.part.LocalTransparencyModifier = fpBodyHide
-					if cp.tag then applyDyn(cp, d) end
 				end
 			end
-
-			for _, kind in ipairs({ "v2upperArm", "v2forearm", "v2hand", "v2thigh", "v2shin", "v2foot" }) do
-				for _, jp in ipairs(B[kind] or {}) do
-					if jp.part and jp.part.Parent and J[jp.key] then
-						local joint = J[jp.key]
-						local off = jp.tag and knuckleOffset(jp.tag, knPiston) or nil
-						if off then joint = joint * off end
-						jp.targetCF = joint * jp.relCF
-						jp.part.CFrame = jp.targetCF
-						local hide = false
-						if inFP then
-							if STATE.fpArms then
-								local isArm = (jp.key == "rUpperArm" or jp.key == "rForearm" or jp.key == "rHand"
-									or jp.key == "lUpperArm" or jp.key == "lForearm" or jp.key == "lHand")
-								hide = not isArm
-							else
-								hide = true
-							end
-						end
-						jp.part.LocalTransparencyModifier = hide and 1 or 0
-						if jp.tag then applyDyn(jp, d) end
-					end
-				end
-			end
-
-			-- arma na mao (com giro de equipar durante a troca)
-			local swapCF = ID_CF
-			if swapP > 0 then
-				local s = smoothstep(swapP)
-				swapCF = C(0, 0, -0.30 * S * swapLift)
-					* C(0, -0.70 * S, -0.20 * S) * angles(360 * s, 0, 0) * C(0, 0.70 * S, 0.20 * S)
-			end
-			local gunRoot = wristRCF * GUN_MOUNT_REL * swapCF
-			cu.lastGunRoot = gunRoot
-			local gunHide = (inFP and not STATE.fpArms) and 1 or 0
-
-			if cu.swapFlash then
-				cu.swapFlash = false
-				Core.spawnFlash(gunRoot.Position, useShotgun and PALETTE.SHOTGUN_ORANGE or PALETTE.PIERCER_BLUE, 0.6, 2.4, 0.14)
-			end
-
-			for _, gp in ipairs(B.v2piercer or {}) do
-				if gp.part and gp.part.Parent then
-					if useShotgun then
-						gp.targetCF = PARK_CF
-						gp.part.CFrame = PARK_CF
-					else
-						gp.targetCF = gunPartCF(gp, gunRoot, d)
-						gp.part.CFrame = gp.targetCF
-						gp.part.LocalTransparencyModifier = gunHide
-						if gp.tag then applyDyn(gp, d) end
-					end
-				end
-			end
-
-			for _, gp in ipairs(B.v2shotgun or {}) do
-				if gp.part and gp.part.Parent then
-					if useShotgun then
-						gp.targetCF = gunPartCF(gp, gunRoot, d)
-						gp.part.CFrame = gp.targetCF
-						gp.part.LocalTransparencyModifier = gunHide
-						if gp.tag then applyDyn(gp, d) end
-					else
-						gp.targetCF = PARK_CF
-						gp.part.CFrame = PARK_CF
-					end
-				end
-			end
-
-			-- orbe azul do Charged Beam na ponta do cano (armado ou durante o disparo); senao PARK_CF
-			local orbArmed = (not useShotgun) and swapP <= 0 and (now < cu.chargeWindowUntil or (cu.piercerCount + 1) % 3 == 0)
-			local orbFlash = (fa.active and fa.charged) and pulseEnv(now - fa.startTime, 0.05, 0.18) or 0
-			local orbLevel = math.max(orbArmed and (0.45 + 0.12 * math.sin(t * 14)) or 0, orbFlash)
-			local orbCF = gunRoot * PIERCER_MUZZLE_LOCAL * C(0, -0.14 * S, 0)
-			for _, op in ipairs(B.v2orb or {}) do
-				if op.part and op.part.Parent then
-					if orbLevel > 0.02 and not useShotgun then
-						op.targetCF = orbCF
-						op.part.CFrame = orbCF
-						op.part.LocalTransparencyModifier = gunHide
-						local k = (op.tag == "orbShell") and (0.55 + 1.5 * orbLevel) or (0.5 + 1.1 * orbLevel)
-						local sz = op.origSize * k
-						if (op.part.Size - sz).Magnitude > 0.01 then op.part.Size = sz end
-						if op.tag == "orbShell" then
-							setColor(op.part, PALETTE.PIERCER_BLUE:Lerp(PALETTE.BEAM_CORE, orbFlash * 0.6))
-							setLight(op, 1 + 3 * orbLevel, nil)
-						end
-					else
-						op.targetCF = PARK_CF
-						op.part.CFrame = PARK_CF
-						if op.tag == "orbShell" then
-							setLight(op, 0, nil)
-						end
-					end
-				end
-			end
-
 			for _, cp in ipairs(B.v2core or {}) do
 				if cp.part and cp.part.Parent then
 					cp.targetCF = chestCF * cp.relCF
 					cp.part.CFrame = cp.targetCF
 					cp.part.LocalTransparencyModifier = fpBodyHide
-					if cp.tag then applyDyn(cp, d) end
 				end
 			end
 
-			-- ===== COR DAS ASAS + TRIMS (sync discreto e com throttle) =====
+			-- Braco direito + pernas
+			for _, rp in ipairs(B.v2rArm or {}) do
+				if rp.part and rp.part.Parent and J[rp.key] then
+					rp.targetCF = J[rp.key] * rp.relCF
+					rp.part.CFrame = rp.targetCF
+					rp.part.LocalTransparencyModifier = armHide
+				end
+			end
+			for _, lp in ipairs(B.v2leg or {}) do
+				if lp.part and lp.part.Parent and J[lp.key] then
+					lp.targetCF = J[lp.key] * lp.relCF
+					lp.part.CFrame = lp.targetCF
+					lp.part.LocalTransparencyModifier = fpBodyHide
+				end
+			end
+
+			-- Alterna braco esquerdo: Knuckleblaster (ACT1 / ENRAGED) vs Whiplash (ACT2)
+			for _, kp in ipairs(B.v2kbArm or {}) do
+				if kp.part and kp.part.Parent and J[kp.key] then
+					if useWhiplash then
+						kp.targetCF = PARK_CF
+						kp.part.CFrame = PARK_CF
+					else
+						kp.targetCF = J[kp.key] * kp.relCF
+						kp.part.CFrame = kp.targetCF
+						kp.part.LocalTransparencyModifier = armHide
+					end
+				end
+			end
+			for _, wp in ipairs(B.v2wlArm or {}) do
+				if wp.part and wp.part.Parent and J[wp.key] then
+					if not useWhiplash or (hideWhipTipInHand and wp.tag == "whiplashTip") then
+						wp.targetCF = PARK_CF
+						wp.part.CFrame = PARK_CF
+					else
+						wp.targetCF = J[wp.key] * wp.relCF
+						wp.part.CFrame = wp.targetCF
+						wp.part.LocalTransparencyModifier = armHide
+					end
+				end
+			end
+
+			-- Armas (apenas a ativa sai de PARK_CF)
+			local gunRoot = wristRCF * GUN_MOUNT_REL * angles(swapSpin, 0, 0)
+			STATE.custom.lastGunRoot = wristRCF * GUN_MOUNT_REL
+
+			local weaponBuckets = {
+				piercer  = B.v2piercer,
+				marksman = B.v2marksman,
+				shotgun  = B.v2shotgun,
+				nailgun  = B.v2nailgun,
+			}
+			for wName, list in pairs(weaponBuckets) do
+				local active = (wName == useWeapon)
+				for _, gp in ipairs(list or {}) do
+					if gp.part and gp.part.Parent then
+						if active then
+							gp.targetCF = gunRoot * gp.relCF
+							gp.part.CFrame = gp.targetCF
+							gp.part.LocalTransparencyModifier = armHide
+						else
+							gp.targetCF = PARK_CF
+							gp.part.CFrame = PARK_CF
+						end
+					end
+				end
+			end
+
+			-- Cor dinamica das asas + olho/core no Enrage + calor da Nailgun
 			local wantedKey, wantedCol = "GOLD", PALETTE.GOLD_WING
-			if enraged or (STATE.slam.active and isAir) then
+			if isEnraged or (STATE.slam.active and isAir) or ka.active then
 				wantedKey, wantedCol = "RED", PALETTE.RED_WING
-			elseif STATE.dash.active or STATE.slide.active or STATE.isGliding or isAir then
+			elseif STATE.dash.active or STATE.slide.active or STATE.isGliding or isAir or wl.active then
 				wantedKey, wantedCol = "GREEN", PALETTE.GREEN_WING
 			elseif math.abs(STATE.localStrafe) > 0.45 then
 				wantedKey, wantedCol = "BLUE", PALETTE.BLUE_WING
 			end
-			local wantedAccent = enraged and "RAGE" or "CALM"
+			local wantedEyeKey = isEnraged and "ENRAGE" or "NORMAL"
 
-			if (wantedKey ~= cu.wingColorKey or wantedAccent ~= cu.accentKey) and (now - cu.lastWingSyncAt) >= 0.16 then
-				cu.wingColorKey, cu.accentKey, cu.lastWingSyncAt = wantedKey, wantedAccent, now
-				local colorPayload = {}
+			if (wantedKey ~= STATE.custom.wingColorKey or wantedEyeKey ~= STATE.custom.eyeColorKey) and (now - STATE.custom.lastColorSyncAt) >= 0.14 then
+				STATE.custom.wingColorKey = wantedKey
+				STATE.custom.eyeColorKey = wantedEyeKey
+				STATE.custom.lastColorSyncAt = now
+				local colorBatch = {}
 				for _, wp in ipairs(B.v2wing or {}) do
 					if wp.tag == "wingNeon" and wp.part and wp.part.Parent then
 						wp.part.Color = wantedCol
-						colorPayload[#colorPayload + 1] = { Part = wp.part, Color = wantedCol, UnionColoring = true }
+						colorBatch[#colorBatch + 1] = { Part = wp.part, Color = wantedCol, UnionColoring = true }
 					end
 				end
-				local accCol = enraged and EXTRA.RAGE_TRIM or PALETTE.YELLOW_NEON
-				for _, kindName in ipairs({ "v2head", "v2chest", "v2core", "v2forearm" }) do
-					for _, sp in ipairs(B[kindName] or {}) do
-						if (sp.tag == "accent" or sp.tag == "eyeGlow") and sp.part and sp.part.Parent then
-							sp.part.Color = accCol
-							colorPayload[#colorPayload + 1] = { Part = sp.part, Color = accCol, UnionColoring = true }
+				local coreCol = isEnraged and PALETTE.ENRAGED_EYE or PALETTE.YELLOW_NEON
+				for _, bucketName in ipairs({ "v2head", "v2chest", "v2core" }) do
+					for _, e in ipairs(B[bucketName] or {}) do
+						if (e.tag == "v2eye" or e.tag == "v2coreGlow") and e.part and e.part.Parent then
+							e.part.Color = coreCol
+							colorBatch[#colorBatch + 1] = { Part = e.part, Color = coreCol, UnionColoring = true }
 						end
 					end
 				end
-				if #colorPayload > 0 then Core.syncPartColor(colorPayload) end
+				if #colorBatch > 0 then chunkSyncColors(colorBatch) end
 			end
 
-			-- ===== ASAS: leque escalonado por pena =====
-			local baseFan = { 48, 18, -14, -46 }
-			local fanMul = { 0.85, 1.0, 1.15, 1.3 }
-			local fanRate = { 15, 12, 9.5, 7.5 }
-			local sweepRate = { 14, 11, 8.5, 6.5 }
-			local glideActive = STATE.isGliding and isAir
-			local slamActive = STATE.slam.active and isAir
-
-			-- ===== SPEEDLINES (finas, curtas, com throttle) + FOV DINAMICO =====
-			local speedMag = vel.Magnitude
-			if (STATE.dash.active or cu.wingKick > 0.35 or slamActive) and speedMag > 14 and (now - cu.lastSpeedline) >= SPEEDLINE_INTERVAL then
-				cu.lastSpeedline = now
-				cu.speedSide = -cu.speedSide
-				local back = -vel.Unit
-				local src
-				if slamActive then
-					src = (cu.speedSide < 0) and ankleLCF.Position or ankleRCF.Position
-				else
-					src = (chestCF * C(cu.speedSide * 1.6 * S, 0.15 * S, 1.0 * S)).Position
+			-- Atualizacao visual local de calor na Nailgun (sem spamar rede)
+			local heatCol = PALETTE.NAIL_AMBER:Lerp(PALETTE.NAIL_OVERHEAT, STATE.custom.nailHeat)
+			for _, gp in ipairs(B.v2nailgun or {}) do
+				if gp.tag == "nailHeat" and gp.part and gp.part.Parent then
+					gp.part.Color = heatCol
 				end
-				local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 0.7
-				local len1, len2 = 3.2 + math.random() * 2.4, 2.2 + math.random() * 2.0
-				Core.fireDualBeams(src, src + back * len1 + jitter, src + back * len2 - jitter,
-					slamActive and PALETTE.RED_WING or PALETTE.GREEN_WING, EXTRA.HOT_WHITE, 0.05, 0.04, false, 0.10)
 			end
 
-			if slamActive then
-				STATE.fovKick = math.max(STATE.fovKick, 6 + clamp(math.abs(STATE.vertVel) / 120, 0, 1) * 4)
-			elseif STATE.dash.active then
-				STATE.fovKick = math.max(STATE.fovKick, 5 + dashEnv * 4)
-			elseif STATE.slide.active and not isAir then
-				STATE.fovKick = math.max(STATE.fovKick, 3 + clamp(speedMag / 60, 0, 1) * 1.5)
-			elseif cu.wingKick > 0.3 then
-				STATE.fovKick = math.max(STATE.fovKick, 4)
-			end
-
-			local flareTarget = STATE.sprintBlend * 16 + STATE.airBlend * 22
-				+ (glideActive and 26 or 0) + (slamActive and -18 or 0)
-				+ (ka.active and 16 or 0) + (fa.active and 10 or 0)
-				+ dashEnv * 30 + (STATE.slide.active and -12 or 0)
-				+ cu.wingKick * 34 + rageSm * (4 + 6 * pulse) + introW * 18
-			local sweepTarget = 24 + STATE.walkBlend * 10 + STATE.sprintBlend * 24 + STATE.airBlend * 12
-				+ dashEnv * 34 + (glideActive and -12 or 0) + (slamActive and 22 or 0)
-				+ (STATE.slide.active and 30 or 0) - cu.wingKick * 16 - introW * 10
+			-- Animacao das 8 asas em leque
+			local baseFan = { 56, 26, -6, -38 }
+			local glideFlare = (STATE.isGliding and isAir) and 28 or 0
+			local slamFold = (STATE.slam.active and isAir) and -20 or 0
+			local flare = STATE.sprintBlend * 16 + STATE.airBlend * 22 + glideFlare + slamFold + (ka.active and 18 or 0) + (fa.active and 10 or 0) + (isEnraged and 10 or 0)
+			local sweepBack = 24 + STATE.walkBlend * 10 + STATE.sprintBlend * 24 + STATE.airBlend * 12 + (STATE.dash.active and 32 or 0) + ((STATE.isGliding and isAir) and -12 or 0) + ((STATE.slam.active and isAir) and 24 or 0)
 
 			local wingRoots = {}
-			for idx = 1, 4 do
-				cu.fanSm[idx] += (flareTarget * fanMul[idx] - cu.fanSm[idx]) * dampK(fanRate[idx], dt)
-				cu.sweepSm[idx] += (sweepTarget - cu.sweepSm[idx]) * dampK(sweepRate[idx], dt)
-			end
 			for _, side in ipairs({ -1, 1 }) do
 				wingRoots[side] = {}
 				for idx = 1, 4 do
-					local breath = glideActive
-						and (math.sin(STATE.time * 22 - idx * 0.45) * 4.5)
-						or (math.sin(STATE.time * 2.8 - idx * 0.45) * (3.0 + STATE.walkBlend * 2.5))
-					wingRoots[side][idx] = chestCF * C(side * 0.38 * S, (0.50 - (idx - 1) * 0.21) * S, 0.78 * S)
-						* angles(0, -cu.sweepSm[idx] * side, (baseFan[idx] + cu.fanSm[idx] + breath) * side)
+					local breath = (STATE.isGliding and isAir)
+						and (math.sin(t * 22 - idx * 0.45) * 4.5)
+						or (math.sin(t * (isEnraged and 5.6 or 2.8) - idx * 0.45) * (3.0 + STATE.walkBlend * 2.5))
+					wingRoots[side][idx] = chestCF * C(side * 0.36 * S, (0.50 - (idx - 1) * 0.21) * S, 0.78 * S) * angles(0, -sweepBack * side, (baseFan[idx] + flare + breath) * side)
 				end
 			end
-
-			local wingRageCol = PALETTE.RED_WING:Lerp(EXTRA.HOT_WHITE, 0.22 * pulse)
-			local pulseWings = enraged and cu.wingColorKey == "RED"
-			-- saiu do enrage ainda com asas vermelhas (ex.: Slam): volta exatamente para RED_WING
-			local restoreWings = (not pulseWings) and cu.wingPulsing and cu.wingColorKey == "RED"
 			for _, wp in ipairs(B.v2wing or {}) do
 				if wp.part and wp.part.Parent then
 					wp.targetCF = wingRoots[wp.side][wp.wingIdx] * wp.relCF
 					wp.part.CFrame = wp.targetCF
 					wp.part.LocalTransparencyModifier = fpBodyHide
-					if wp.tag == "wingNeon" then
-						if pulseWings then
-							setColor(wp.part, wingRageCol)
-						elseif restoreWings then
-							setColor(wp.part, PALETTE.RED_WING)
-						end
-					end
 				end
 			end
-			if pulseWings then
-				cu.wingPulsing = true
-			elseif cu.wingPulsing then
-				cu.wingPulsing = false
-			end
+
+			-- HUD Status
+			local titleMap = {
+				piercer  = "PIERCER REVOLVER",
+				marksman = (#STATE.custom.coins > 0) and ("MARKSMAN [COINS: " .. #STATE.custom.coins .. "]") or "MARKSMAN REVOLVER",
+				shotgun  = "CORE EJECT SHOTGUN",
+				nailgun  = (now < STATE.custom.overheatUntil) and "OVERHEAT! NAILGUN" or string.format("NAILGUN [%.0f%%]", STATE.custom.nailHeat * 100),
+			}
+			local colMap = {
+				piercer  = PALETTE.PIERCER_BLUE,
+				marksman = PALETTE.MARKSMAN_GREEN,
+				shotgun  = PALETTE.SHOTGUN_ORANGE,
+				nailgun  = (now < STATE.custom.overheatUntil) and PALETTE.NUKE_RED or PALETTE.NAIL_AMBER,
+			}
+			local cdMult = isEnraged and 0.74 or 1.0
+			local curCD = (ALT_COOLDOWNS[useWeapon] or 0.9) * cdMult
+			local wTitle = titleMap[useWeapon] or "PIERCER REVOLVER"
+			if isEnraged then wTitle = "ENRAGE // " .. wTitle end
 
 			return {
-				weaponTitle = useShotgun and "CORE EJECT SHOTGUN" or "PIERCER REVOLVER",
-				weaponColor = useShotgun and PALETTE.SHOTGUN_ORANGE or PALETTE.PIERCER_BLUE,
-				chargeFrac = chargeFrac,
-				pipColor = useShotgun and PALETTE.SHOTGUN_ORANGE or PALETTE.PIERCER_BLUE,
-				pipDimColor = useShotgun and Color3.fromRGB(130, 68, 22) or Color3.fromRGB(32, 95, 125),
+				weaponTitle = wTitle,
+				weaponColor = isEnraged and PALETTE.RED_WING or (colMap[useWeapon] or PALETTE.PIERCER_BLUE),
+				chargeFrac = clamp((now - fa.lastUsed) / curCD, 0, 1),
+				pipColor = isEnraged and PALETTE.RED_WING or (useWhiplash and PALETTE.WHIPLASH_TIP or PALETTE.GOLD_WING),
+				pipDimColor = isEnraged and Color3.fromRGB(120, 28, 28) or Color3.fromRGB(96, 80, 32),
 			}, cfs
 		end,
 	})
