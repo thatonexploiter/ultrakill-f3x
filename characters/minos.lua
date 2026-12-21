@@ -17,6 +17,33 @@ return function(Core)
 	local clamp, lerp, easeOutQuad, easeOutBack = Core.clamp, Core.lerp, Core.easeOutQuad, Core.easeOutBack
 	local angles = Core.angles
 
+	-- Fluid animation easing & frame-rate independent smoothing helpers
+	local function smoothStep(t)
+		t = clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+	local function easeInQuad(t)
+		t = clamp(t, 0, 1)
+		return t * t
+	end
+	local function easeInOutCubic(t)
+		t = clamp(t, 0, 1)
+		return (t < 0.5) and (4 * t * t * t) or (1 - ((-2 * t + 2) ^ 3) * 0.5)
+	end
+	local function easeInBack(t)
+		t = clamp(t, 0, 1)
+		local c1 = 1.70158
+		return (c1 + 1) * t * t * t - c1 * t * t
+	end
+	local function springPop(t, overshoot)
+		t = clamp(t, 0, 1)
+		local c1 = overshoot or 2.1
+		return 1 + (c1 + 1) * ((t - 1) ^ 3) + c1 * ((t - 1) ^ 2)
+	end
+	local function dampAlpha(rate, dt)
+		return 1 - math.exp(-rate * clamp(dt, 0, 0.1))
+	end
+
 	local PALETTE = {
 		FLESH_GLASS    = Color3.fromRGB(168, 226, 255), -- Translucent Prime Soul outer shell
 		FLESH_INNER    = Color3.fromRGB(210, 244, 255), -- Sculpted inner muscle definition
@@ -956,6 +983,8 @@ return function(Core)
 			STATE.custom.slamDir = V(0, -1, 0)
 			STATE.custom.dashFlareUntil = 0
 			STATE.custom.debris = {}
+			STATE.custom.anim = nil
+			STATE.custom.animSnap = 16
 
 			STATE.custom.serpent = {
 				active = false,
@@ -1399,79 +1428,141 @@ return function(Core)
 				camYawLocal = clamp(math.atan2(-camLocalLook.X, -camLocalLook.Z) * 180 / math.pi, -38, 38)
 			end
 
-			-- Boxer Peek-a-Boo Breathing & Spine Articulation Offsets
-			local breathe = math.sin(t * (p2 and 4.2 or 3.1))
-			local guardBobL = math.sin(t * 3.8)
-			local guardBobR = math.cos(t * 3.8)
+			-- Pose smoothing rate selector (soft idle, crisp combat snaps, faster in Phase II)
+			local poseSnap = p2 and 16.5 or 13.5
+
+			-- Regal Boxer Peek-a-Boo Breathing, Figure-8 Head Weave & Spine Articulation
+			local bFreq = p2 and 4.4 or 3.1
+			local breathe = math.sin(t * bFreq)
+			local breatheLag = math.sin(t * bFreq - 0.55)
+			local weave = math.sin(t * (p2 and 2.5 or 1.85))
+			local weaveDouble = math.sin(t * (p2 and 5.0 or 3.7))
+			local guardBobL = math.sin(t * (p2 and 4.8 or 3.6))
+			local guardBobR = math.cos(t * (p2 and 4.8 or 3.6) - 0.35)
+			local wristRollL = math.sin(t * 2.9)
+			local wristRollR = math.cos(t * 2.9)
+			local crouchBias = p2 and -0.14 or 0
+
+			local moveSpdMag = clamp(math.abs(STATE.localFwd) + math.abs(STATE.localStrafe), 0, 1)
+			local bobAbs = math.abs(sinW)
+			local strideBounce = (bobAbs * 0.17 - (1 - bobAbs) * 0.04) * STATE.walkBlend * (1 + STATE.sprintBlend * 0.45)
 
 			local torsoY = groundOffsetY
-				+ breathe * 0.055 * idleWeight
-				+ math.abs(sinW) * 0.16 * STATE.walkBlend * (1 + STATE.sprintBlend * 0.45)
-				- STATE.landRecover * 0.34
+				+ (crouchBias + breathe * 0.068 - math.abs(weave) * 0.045) * idleWeight
+				+ strideBounce
+				- STATE.landRecover * 0.42
 
-			local pelvisPitch = -STATE.localFwd * (4 + STATE.sprintBlend * 6) - STATE.landRecover * 8
-			local pelvisYaw   = 26 * idleWeight - cosW * (6 + STATE.sprintBlend * 8) * STATE.walkBlend
-			local pelvisRoll  = -STATE.localStrafe * 8 - STATE.turnRate * 1.8
+			local pelvisPitch = (-5 * (p2 and 1.4 or 1.0) + weaveDouble * 2.2) * idleWeight
+				- STATE.localFwd * (5 + STATE.sprintBlend * 8)
+				- STATE.landRecover * 10
+			local pelvisYaw = (28 + weave * 5) * idleWeight
+				- cosW * (8 + STATE.sprintBlend * 10) * STATE.walkBlend
+				+ STATE.localStrafe * 9
+			local pelvisRoll = weave * 3.5 * idleWeight
+				+ sinW * (3.5 + STATE.sprintBlend * 3.0) * STATE.walkBlend
+				- STATE.localStrafe * 10
+				- clamp(STATE.turnRate * 2.6, -14, 14)
 
-			local torsoPitch  = -STATE.localFwd * (8 + STATE.sprintBlend * 11) - STATE.landRecover * 10 + STATE.airBlend * clamp(-STATE.vertVel * 0.32, -16, 16)
-			local torsoYaw    = -6 * idleWeight + cosW * (12 + STATE.sprintBlend * 11) * STATE.walkBlend
-			local torsoRoll   = -STATE.localStrafe * 6 - STATE.turnRate * 1.5
+			local torsoPitch = (-4 * (p2 and 1.6 or 1.0) + breatheLag * 3.2) * idleWeight
+				- STATE.localFwd * (9 + STATE.sprintBlend * 13)
+				- STATE.landRecover * 12
+				+ STATE.airBlend * clamp(-STATE.vertVel * 0.36, -18, 18)
+			local torsoYaw = (-10 - weave * 7) * idleWeight
+				+ cosW * (15 + STATE.sprintBlend * 14) * STATE.walkBlend
+				- STATE.localStrafe * 5
+			local torsoRoll = -weave * 4.2 * idleWeight
+				- sinW * (2.5 + STATE.sprintBlend * 2.5) * STATE.walkBlend
+				- STATE.localStrafe * 7
+				- clamp(STATE.turnRate * 2.2, -12, 12)
 
-			local lShoulderOff = V(0, 0, 0)
-			local rShoulderOff = V(0, 0, 0)
+			local headRollAdd = (-weave * 3.8 * idleWeight) - STATE.localStrafe * 5 - clamp(STATE.turnRate * 1.6, -10, 10)
+			local headPitchAdd = (breatheLag * 2.6 * idleWeight) + STATE.landRecover * -10
 
-			local lUpperPitch = lerp(-10, 52 + guardBobL * 5, idleWeight) + sinW * (34 + STATE.sprintBlend * 24) * STATE.walkBlend
-			local lUpperYaw   = -18 * idleWeight
-			local lUpperRoll  = 14 + STATE.airBlend * 16
-			local lForePitch  = lerp(34, 96 + guardBobR * 6, idleWeight) + math.max(0, sinW) * 24 * STATE.walkBlend
-			local lHandPitch, lHandYaw, lHandRoll = -8 * idleWeight, 14 * idleWeight, -12 * idleWeight
+			local lShoulderOff = V(0, (breatheLag * 0.03 + guardBobL * 0.025) * idleWeight, -0.04 * idleWeight)
+			local rShoulderOff = V(0, (breatheLag * 0.03 + guardBobR * 0.025) * idleWeight, 0.03 * idleWeight)
 
-			local rUpperPitch = lerp(-12, 42 + guardBobR * 5, idleWeight) - sinW * (34 + STATE.sprintBlend * 24) * STATE.walkBlend
-			local rUpperYaw   = 16 * idleWeight
-			local rUpperRoll  = -14 - STATE.airBlend * 16
-			local rForePitch  = lerp(32, 88 + guardBobL * 6, idleWeight) + math.max(0, -sinW) * 24 * STATE.walkBlend
-			local rHandPitch, rHandYaw, rHandRoll = -8 * idleWeight, -14 * idleWeight, 12 * idleWeight
+			local armSwing = sinW * (38 + STATE.sprintBlend * 28) * STATE.walkBlend
+			local lUpperPitch = lerp(-10, 56 + guardBobL * 6.5, idleWeight) + armSwing
+			local lUpperYaw   = (-22 + weave * 5) * idleWeight + cosW * 6 * STATE.walkBlend
+			local lUpperRoll  = 14 + breathe * 2.5 * idleWeight + STATE.airBlend * 18
+			local lForePitch  = lerp(36, 102 + guardBobR * 7.5, idleWeight) + math.max(0, sinW) * (28 + STATE.sprintBlend * 18) * STATE.walkBlend
+			local lForeYaw    = -10 * idleWeight
+			local lForeRoll   = wristRollL * 5.5 * idleWeight
+			local lHandPitch, lHandYaw, lHandRoll = (-10 + guardBobL * 4) * idleWeight, 16 * idleWeight, (-16 + wristRollL * 8) * idleWeight
 
-			local lThighP, rThighP = 14 * idleWeight, -16 * idleWeight
-			local lThighY, rThighY = 10 * idleWeight, -10 * idleWeight
-			local lShinP, rShinP = -20 * idleWeight, -14 * idleWeight
-			local lFootP, rFootP = 6 * idleWeight, 26 * idleWeight
+			local rUpperPitch = lerp(-12, 46 + guardBobR * 6.0, idleWeight) - armSwing
+			local rUpperYaw   = (20 - weave * 5) * idleWeight - cosW * 6 * STATE.walkBlend
+			local rUpperRoll  = -14 - breathe * 2.5 * idleWeight - STATE.airBlend * 18
+			local rForePitch  = lerp(34, 94 + guardBobL * 7.0, idleWeight) + math.max(0, -sinW) * (28 + STATE.sprintBlend * 18) * STATE.walkBlend
+			local rForeYaw    = 10 * idleWeight
+			local rForeRoll   = wristRollR * 5.5 * idleWeight
+			local rHandPitch, rHandYaw, rHandRoll = (-10 + guardBobR * 4) * idleWeight, -16 * idleWeight, (16 + wristRollR * 8) * idleWeight
+
+			local lThighP, rThighP = (16 + weaveDouble * 1.8) * idleWeight, (-18 - weaveDouble * 1.8) * idleWeight
+			local lThighY, rThighY = 12 * idleWeight, -12 * idleWeight
+			local lThighR, rThighR = -5, 5
+			local lShinP, rShinP = (-22 - weaveDouble * 2.2) * idleWeight, (-16 + weaveDouble * 2.0) * idleWeight
+			local lFootP, rFootP = 8 * idleWeight, 28 * idleWeight
+			local lFootR, rFootR = 0, 0
 
 			if STATE.walkBlend > 0.01 then
-				local stride = 42 + STATE.sprintBlend * 24
-				lThighP = lerp(lThighP, sinW * stride, STATE.walkBlend)
-				rThighP = lerp(rThighP, -sinW * stride, STATE.walkBlend)
-				lShinP = lerp(lShinP, -math.max(0, -cosW) * (54 + STATE.sprintBlend * 26) - 8, STATE.walkBlend)
-				rShinP = lerp(rShinP, -math.max(0, cosW) * (54 + STATE.sprintBlend * 26) - 8, STATE.walkBlend)
-				lFootP = lerp(lFootP, cosW * 20, STATE.walkBlend)
-				rFootP = lerp(rFootP, -cosW * 20, STATE.walkBlend)
+				local stride = 44 + STATE.sprintBlend * 28
+				local kneeLift = 56 + STATE.sprintBlend * 30
+				lThighP = lerp(lThighP, sinW * stride + STATE.sprintBlend * 6, STATE.walkBlend)
+				rThighP = lerp(rThighP, -sinW * stride + STATE.sprintBlend * 6, STATE.walkBlend)
+				lThighY = lerp(lThighY, STATE.localStrafe * -14 + 4, STATE.walkBlend)
+				rThighY = lerp(rThighY, STATE.localStrafe * -14 - 4, STATE.walkBlend)
+				lThighR = lerp(lThighR, -4 - STATE.localStrafe * 8, STATE.walkBlend)
+				rThighR = lerp(rThighR, 4 - STATE.localStrafe * 8, STATE.walkBlend)
+				lShinP = lerp(lShinP, -math.max(0, -cosW) * kneeLift - (10 + STATE.sprintBlend * 8), STATE.walkBlend)
+				rShinP = lerp(rShinP, -math.max(0, cosW) * kneeLift - (10 + STATE.sprintBlend * 8), STATE.walkBlend)
+				-- Heel-strike & toe-off ankle articulation
+				lFootP = lerp(lFootP, cosW * 24 - math.max(0, sinW) * 14, STATE.walkBlend)
+				rFootP = lerp(rFootP, -cosW * 24 - math.max(0, -sinW) * 14, STATE.walkBlend)
+				lFootR = lerp(lFootR, STATE.localStrafe * 6, STATE.walkBlend)
+				rFootR = lerp(rFootR, STATE.localStrafe * 6, STATE.walkBlend)
+				if STATE.sprintBlend > 0.05 then
+					lForePitch = lerp(lForePitch, 94 + math.max(0, sinW) * 16, STATE.sprintBlend * STATE.walkBlend * 0.65)
+					rForePitch = lerp(rForePitch, 94 + math.max(0, -sinW) * 16, STATE.sprintBlend * STATE.walkBlend * 0.65)
+				end
 			end
 
 			if STATE.airBlend > 0.01 then
-				local airTuckL, airTuckR = 26, 48
-				local shinTuckL, shinTuckR = -38, -74
+				local velLift = clamp(STATE.vertVel / 45, -1, 1)
+				local airTuckL = lerp(24, 38, clamp(velLift * 0.5 + 0.5, 0, 1))
+				local airTuckR = lerp(42, 58, clamp(velLift * 0.5 + 0.5, 0, 1))
+				local shinTuckL = lerp(-28, -56, clamp(velLift * 0.5 + 0.5, 0, 1))
+				local shinTuckR = lerp(-62, -88, clamp(velLift * 0.5 + 0.5, 0, 1))
 				if STATE.slam.active then
+					poseSnap = 26
 					if STATE.custom.slamKind == "DIE" then
-						pelvisPitch = 28
-						torsoPitch = 16
-						pelvisYaw = -22
-						torsoYaw = 18
-						airTuckL, airTuckR = -20, 66
-						shinTuckL, shinTuckR = -92, -6
-						lUpperPitch, lUpperRoll, lForePitch = -32, 42, 18
-						rUpperPitch, rUpperRoll, rForePitch = 64, -14, 42
+						pelvisPitch = 30
+						torsoPitch = 18
+						pelvisYaw = -26
+						torsoYaw = 22
+						headRollAdd = -8
+						airTuckL, airTuckR = -24, 72
+						shinTuckL, shinTuckR = -98, -4
+						lFootP, rFootP = -24, -32
+						lUpperPitch, lUpperRoll, lForePitch = -36, 48, 22
+						rUpperPitch, rUpperRoll, rForePitch = 72, -16, 46
 					else
-						pelvisPitch = -14
-						torsoPitch = -22
-						airTuckL, airTuckR = 54, 46
-						shinTuckL, shinTuckR = -78, -66
-						lUpperPitch, lUpperRoll, lForePitch = -38, 48, 28
-						rUpperPitch, rUpperRoll, rForePitch = -38, -48, 28
+						pelvisPitch = -16
+						torsoPitch = -26
+						airTuckL, airTuckR = 58, 50
+						shinTuckL, shinTuckR = -84, -72
+						lUpperPitch, lUpperRoll, lForePitch = -42, 54, 30
+						rUpperPitch, rUpperRoll, rForePitch = -42, -54, 30
 					end
 				elseif STATE.isGliding then
-					airTuckL, airTuckR = 14, 30
-					shinTuckL, shinTuckR = -24, -52
-					lUpperRoll, rUpperRoll = 28, -28
+					local swayG = math.sin(t * 4.5) * 4
+					torsoPitch = lerp(torsoPitch, 14 + swayG * 0.4, STATE.airBlend)
+					airTuckL, airTuckR = 14 + swayG, 32 - swayG
+					shinTuckL, shinTuckR = -24, -56
+					lUpperPitch, rUpperPitch = lerp(lUpperPitch, -24, 0.7), lerp(rUpperPitch, -24, 0.7)
+					lUpperRoll, rUpperRoll = 38 + swayG, -38 - swayG
+					lForePitch, rForePitch = lerp(lForePitch, 22, 0.7), lerp(rForePitch, 22, 0.7)
+					lHandRoll, rHandRoll = -24, 24
 				end
 				lThighP = lerp(lThighP, airTuckL, STATE.airBlend)
 				rThighP = lerp(rThighP, airTuckR, STATE.airBlend)
@@ -1480,29 +1571,43 @@ return function(Core)
 			end
 
 			if STATE.slide.active and not isAir then
-				torsoY -= 1.38
-				pelvisPitch = 40
-				torsoPitch = 8
-				pelvisYaw = 22
-				torsoRoll = -STATE.localStrafe * 12
-				lThighP, rThighP = 42, -30
-				lShinP, rShinP = -10, -84
-				lFootP, rFootP = -20, 22
-				lUpperPitch, lUpperRoll, lForePitch = -24, 34, 16
-				rUpperPitch, rUpperRoll, rForePitch = 32, -18, 72
+				poseSnap = 20
+				torsoY -= 1.44
+				pelvisPitch = 42
+				torsoPitch = 10
+				pelvisYaw = 26
+				torsoYaw = -12
+				torsoRoll = -STATE.localStrafe * 14 - 4
+				headRollAdd = 6
+				lThighP, rThighP = 46, -34
+				lThighR, rThighR = -10, 14
+				lShinP, rShinP = -8, -92
+				lFootP, rFootP = -24, 28
+				lUpperPitch, lUpperRoll, lForePitch = -32, 42, 16
+				rUpperPitch, rUpperRoll, rForePitch = 38, -22, 78
+				lHandPitch = -22
 			end
 
 			if STATE.dash.active then
-				local dK = 1 - clamp((now - STATE.dash.startTime) / math.max(0.01, CONFIG.DASH_DURATION), 0, 1)
+				poseSnap = 30
+				local dFrac = clamp((now - STATE.dash.startTime) / math.max(0.01, CONFIG.DASH_DURATION), 0, 1)
+				local dK = (1 - easeInQuad(dFrac))
 				local ld = STATE.dash.localDir
-				pelvisPitch += ld.Z * 18 * dK
-				torsoPitch += ld.Z * 20 * dK
-				pelvisRoll -= ld.X * 16 * dK
-				torsoRoll -= ld.X * 16 * dK
-				lUpperPitch = lerp(lUpperPitch, -38, dK * 0.8)
-				rUpperPitch = lerp(rUpperPitch, -38, dK * 0.8)
-				lUpperRoll = lerp(lUpperRoll, 34, dK * 0.8)
-				rUpperRoll = lerp(rUpperRoll, -34, dK * 0.8)
+				pelvisPitch += ld.Z * 22 * dK
+				torsoPitch += ld.Z * 24 * dK
+				pelvisYaw += -ld.X * 18 * dK
+				torsoYaw += -ld.X * 14 * dK
+				pelvisRoll -= ld.X * 20 * dK
+				torsoRoll -= ld.X * 20 * dK
+				headRollAdd += ld.X * 10 * dK
+				lUpperPitch = lerp(lUpperPitch, -46, dK * 0.88)
+				rUpperPitch = lerp(rUpperPitch, -46, dK * 0.88)
+				lUpperRoll = lerp(lUpperRoll, 42, dK * 0.88)
+				rUpperRoll = lerp(rUpperRoll, -42, dK * 0.88)
+				lForePitch = lerp(lForePitch, 22, dK * 0.8)
+				rForePitch = lerp(rForePitch, 22, dK * 0.8)
+				lThighP = lerp(lThighP, ld.Z > 0.2 and -24 or 18, dK * 0.65)
+				rThighP = lerp(rThighP, ld.Z > 0.2 and 34 or -12, dK * 0.65)
 			end
 
 			-------------------------------------------------------------------
@@ -1592,91 +1697,136 @@ return function(Core)
 				local cEl = (now - cb.startTime) * speedScale
 				local dur = (cb.step == 4 and not cb.uppercut) and 0.62 or 0.30
 				if cEl < dur then
+					poseSnap = 34
 					if cb.uppercut then
-						local w = clamp(cEl / 0.08, 0, 1)
-						local k = easeOutBack(clamp((cEl - 0.06) / 0.16, 0, 1))
-						torsoY -= 0.42 * (1 - k) * w
-						pelvisPitch = lerp(pelvisPitch, -18 * (1 - k) + 12 * k, w)
-						torsoPitch = lerp(torsoPitch, 18 * (1 - k) - 24 * k, w)
-						pelvisYaw = lerp(pelvisYaw, -26, k)
-						torsoYaw = lerp(torsoYaw, -38, k)
-						rShoulderOff = V(0, 0.16 * k, -0.28 * k)
-						rUpperPitch = lerp(rUpperPitch, 152, k)
-						rUpperYaw = lerp(rUpperYaw, -14, k)
-						rForePitch = lerp(rForePitch, 26, k)
-						rHandPitch, rHandRoll = 18 * k, -28 * k
-						lUpperPitch, lForePitch = lerp(lUpperPitch, -28, k), lerp(lForePitch, 48, k)
+						-- Corkscrew Uppercut: deep squat coil -> soaring spiral launch
+						local coil = easeInOutCubic(clamp(cEl / 0.065, 0, 1))
+						local rise = springPop(clamp((cEl - 0.055) / 0.145, 0, 1), 2.3)
+						local rec = smoothStep(clamp((cEl - 0.20) / 0.10, 0, 1))
+						local a = rise * (1 - rec * 0.32)
+						torsoY += (-0.52 * coil * (1 - rise)) + (0.24 * a)
+						pelvisPitch = lerp(pelvisPitch, -24 * (1 - rise) + 18 * a, coil)
+						torsoPitch = lerp(torsoPitch, -20 * (1 - rise) + 22 * a, coil)
+						pelvisYaw = lerp(pelvisYaw, 24 * (1 - rise) - 34 * a, coil)
+						torsoYaw = lerp(torsoYaw, 32 * (1 - rise) - 48 * a, coil)
+						torsoRoll = lerp(torsoRoll, -14 * a, coil)
+						headRollAdd = 8 * a
+						rShoulderOff = V(0, 0.22 * a - 0.10 * (1 - rise) * coil, -0.32 * a)
+						rUpperPitch = lerp(rUpperPitch, 18 * (1 - rise) + 162 * a, coil)
+						rUpperYaw = lerp(rUpperYaw, -18 * a, coil)
+						rForePitch = lerp(rForePitch, 96 * (1 - rise) + 22 * a, coil)
+						rForeRoll = lerp(rForeRoll, 34 * a, coil)
+						rHandPitch, rHandRoll = 20 * a, -32 * a
+						lUpperPitch, lUpperRoll, lForePitch = lerp(lUpperPitch, -36, a), lerp(lUpperRoll, 26, a), lerp(lForePitch, 54, a)
+						lThighP, rThighP = lerp(lThighP, 38, a), lerp(rThighP, -28, a)
+						lShinP, rShinP = lerp(lShinP, -66, a), lerp(rShinP, -18, a)
 					elseif cb.step == 1 then
-						local w = clamp(cEl / 0.05, 0, 1)
-						local k = easeOutBack(clamp(cEl / 0.12, 0, 1))
-						local rec = clamp((cEl - 0.16) / 0.14, 0, 1)
-						local a = k * (1 - rec * 0.45)
-						pelvisYaw = lerp(pelvisYaw, -26, a)
-						torsoYaw = lerp(torsoYaw, -38, a)
-						torsoPitch = lerp(torsoPitch, -12, a)
-						lShoulderOff = V(0, 0.04 * a, -0.34 * a)
-						lUpperPitch = lerp(lUpperPitch, 96 + camPitch * 0.65, a)
-						lUpperYaw = lerp(lUpperYaw, -16, a)
-						lForePitch = lerp(lForePitch, 6, a)
-						lHandRoll = lerp(lHandRoll, -90, a)
-						rUpperPitch = lerp(rUpperPitch, 56, w)
-						rForePitch = lerp(rForePitch, 108, w)
+						-- M1 #1: Left Snap Jab (micro-coil -> razor pronated snap -> smooth guard retract)
+						local w = easeInQuad(clamp(cEl / 0.035, 0, 1))
+						local k = springPop(clamp((cEl - 0.025) / 0.095, 0, 1), 2.4)
+						local rec = smoothStep(clamp((cEl - 0.15) / 0.15, 0, 1))
+						local a = k * (1 - rec * 0.58)
+						local anti = w * (1 - k)
+						pelvisYaw = lerp(pelvisYaw, 10 * anti - 30 * a, clamp(w + k, 0, 1))
+						torsoYaw = lerp(torsoYaw, 12 * anti - 44 * a, clamp(w + k, 0, 1))
+						torsoPitch = lerp(torsoPitch, -14 * a, clamp(w + k, 0, 1))
+						torsoRoll = lerp(torsoRoll, 8 * a, a)
+						headRollAdd = -6 * a
+						lShoulderOff = V(0, 0.06 * a, 0.10 * anti - 0.40 * a)
+						lUpperPitch = lerp(lUpperPitch, 98 + camPitch * 0.65, a)
+						lUpperYaw = lerp(lUpperYaw, -18, a)
+						lUpperRoll = lerp(lUpperRoll, 8, a)
+						lForePitch = lerp(lForePitch, 4, a)
+						lForeRoll = lerp(lForeRoll, -42, a)
+						lHandRoll = lerp(lHandRoll, -96, a)
+						rUpperPitch = lerp(rUpperPitch, 62, w * (1 - rec * 0.35))
+						rUpperYaw = lerp(rUpperYaw, 28, w * (1 - rec * 0.35))
+						rForePitch = lerp(rForePitch, 114, w * (1 - rec * 0.35))
+						lThighP, rThighP = lerp(lThighP, 26, a), lerp(rThighP, -22, a)
 					elseif cb.step == 2 then
-						local w = clamp(cEl / 0.05, 0, 1)
-						local k = easeOutBack(clamp(cEl / 0.12, 0, 1))
-						local rec = clamp((cEl - 0.16) / 0.14, 0, 1)
-						local a = k * (1 - rec * 0.45)
-						pelvisYaw = lerp(pelvisYaw, 30, a)
-						torsoYaw = lerp(torsoYaw, 44, a)
-						torsoPitch = lerp(torsoPitch, -14, a)
-						rShoulderOff = V(0, 0.04 * a, -0.38 * a)
-						rUpperPitch = lerp(rUpperPitch, 98 + camPitch * 0.65, a)
-						rUpperYaw = lerp(rUpperYaw, 18, a)
-						rForePitch = lerp(rForePitch, 6, a)
-						rHandRoll = lerp(rHandRoll, 90, a)
-						lUpperPitch = lerp(lUpperPitch, 52, w)
-						lForePitch = lerp(lForePitch, 108, w)
+						-- M1 #2: Heavy Right Cross (hip-driven whip, chin tucked behind shoulder)
+						local w = easeInQuad(clamp(cEl / 0.04, 0, 1))
+						local k = springPop(clamp((cEl - 0.03) / 0.10, 0, 1), 2.5)
+						local rec = smoothStep(clamp((cEl - 0.16) / 0.14, 0, 1))
+						local a = k * (1 - rec * 0.56)
+						local anti = w * (1 - k)
+						pelvisYaw = lerp(pelvisYaw, -14 * anti + 36 * a, clamp(w + k, 0, 1))
+						torsoYaw = lerp(torsoYaw, -16 * anti + 52 * a, clamp(w + k, 0, 1))
+						torsoPitch = lerp(torsoPitch, -16 * a, a)
+						torsoRoll = lerp(torsoRoll, -9 * a, a)
+						headRollAdd = 7 * a
+						rShoulderOff = V(0, 0.06 * a, 0.14 * anti - 0.44 * a)
+						rUpperPitch = lerp(rUpperPitch, 100 + camPitch * 0.65, a)
+						rUpperYaw = lerp(rUpperYaw, 20, a)
+						rForePitch = lerp(rForePitch, 4, a)
+						rForeRoll = lerp(rForeRoll, 46, a)
+						rHandRoll = lerp(rHandRoll, 96, a)
+						lUpperPitch = lerp(lUpperPitch, 60, w * (1 - rec * 0.35))
+						lUpperYaw = lerp(lUpperYaw, -26, w * (1 - rec * 0.35))
+						lForePitch = lerp(lForePitch, 114, w * (1 - rec * 0.35))
+						lThighP, rThighP = lerp(lThighP, -18, a), lerp(rThighP, 28, a)
 					elseif cb.step == 3 then
-						local k = easeOutBack(clamp(cEl / 0.14, 0, 1))
-						pelvisYaw = lerp(pelvisYaw, -36, k)
-						torsoYaw = lerp(torsoYaw, -56, k)
-						torsoRoll = lerp(torsoRoll, 16, k)
-						lShoulderOff = V(-0.12 * k, 0.08 * k, -0.26 * k)
-						lUpperPitch = lerp(lUpperPitch, 88, k)
-						lUpperYaw = lerp(lUpperYaw, -62, k)
-						lUpperRoll = lerp(lUpperRoll, 24, k)
-						lForePitch = lerp(lForePitch, 64, k)
-						lHandRoll = lerp(lHandRoll, -45, k)
+						-- M1 #3: Left Ripping Hook (loaded wide coil -> blistering horizontal whip)
+						local coil = easeOutQuad(clamp(cEl / 0.055, 0, 1))
+						local k = springPop(clamp((cEl - 0.045) / 0.105, 0, 1), 2.2)
+						local rec = smoothStep(clamp((cEl - 0.19) / 0.11, 0, 1))
+						local a = k * (1 - rec * 0.45)
+						local anti = coil * (1 - k)
+						torsoY -= 0.14 * anti
+						pelvisYaw = lerp(pelvisYaw, 26 * anti - 42 * a, clamp(coil + k, 0, 1))
+						torsoYaw = lerp(torsoYaw, 34 * anti - 66 * a, clamp(coil + k, 0, 1))
+						torsoRoll = lerp(torsoRoll, -8 * anti + 20 * a, clamp(coil + k, 0, 1))
+						headRollAdd = -10 * a
+						lShoulderOff = V(-0.18 * a, 0.08 * a, 0.10 * anti - 0.32 * a)
+						lUpperPitch = lerp(lUpperPitch, 86, clamp(coil + k, 0, 1))
+						lUpperYaw = lerp(lUpperYaw, 44 * anti - 72 * a, clamp(coil + k, 0, 1))
+						lUpperRoll = lerp(lUpperRoll, 30, a)
+						lForePitch = lerp(lForePitch, 72, a)
+						lForeYaw = lerp(lForeYaw, -26 * a, a)
+						lHandRoll = lerp(lHandRoll, -54, a)
+						rUpperPitch = lerp(rUpperPitch, 54, a)
+						rForePitch = lerp(rForePitch, 108, a)
 					else
+						-- M1 #4: Dramatic Overhead Coil -> Meteoric Ground-Pin -> Victorious Detonation Rip-Up
 						if cEl < 0.14 then
-							local w = easeOutQuad(cEl / 0.14)
-							torsoY += 0.28 * w
-							pelvisPitch = lerp(pelvisPitch, 16, w)
-							torsoPitch = lerp(torsoPitch, 22, w)
-							rUpperPitch = lerp(rUpperPitch, 166, w)
-							lUpperPitch = lerp(lUpperPitch, 72, w)
-							rForePitch = lerp(rForePitch, 32, w)
+							local w = easeInOutCubic(cEl / 0.14)
+							torsoY += 0.38 * w
+							pelvisPitch = lerp(pelvisPitch, 20, w)
+							torsoPitch = lerp(torsoPitch, 28, w)
+							torsoYaw = lerp(torsoYaw, -24, w)
+							rUpperPitch = lerp(rUpperPitch, 174, w)
+							rUpperRoll = lerp(rUpperRoll, -12, w)
+							rForePitch = lerp(rForePitch, 36, w)
+							lUpperPitch = lerp(lUpperPitch, 86, w)
+							lForePitch = lerp(lForePitch, 58, w)
+							lThighP, rThighP = lerp(lThighP, 26, w), lerp(rThighP, -18, w)
 						elseif cEl < 0.38 then
-							local k = easeOutBack(clamp((cEl - 0.14) / 0.08, 0, 1))
-							torsoY -= 0.78 * k
-							pelvisPitch = lerp(pelvisPitch, -26, k)
-							torsoPitch = lerp(torsoPitch, -38, k)
-							torsoYaw = lerp(torsoYaw, 34, k)
-							lThighP, rThighP = lerp(lThighP, 58, k), lerp(rThighP, -36, k)
-							lShinP, rShinP = lerp(lShinP, -74, k), lerp(rShinP, -44, k)
-							rShoulderOff = V(0, -0.16 * k, -0.34 * k)
-							rUpperPitch = lerp(rUpperPitch, 60, k)
-							rForePitch = lerp(rForePitch, 10, k)
-							lUpperPitch = lerp(lUpperPitch, -40, k)
-							lForePitch = lerp(lForePitch, 44, k)
+							local k = springPop(clamp((cEl - 0.14) / 0.075, 0, 1), 1.9)
+							torsoY = lerp(torsoY + 0.38 * (1 - k), torsoY - 0.86, k)
+							pelvisPitch = lerp(20, -30, k)
+							torsoPitch = lerp(28, -42, k)
+							torsoYaw = lerp(-24, 42, k)
+							torsoRoll = lerp(torsoRoll, -12, k)
+							headRollAdd = 8 * k
+							lThighP, rThighP = lerp(lThighP, 64, k), lerp(rThighP, -40, k)
+							lShinP, rShinP = lerp(lShinP, -80, k), lerp(rShinP, -48, k)
+							rShoulderOff = V(0, -0.20 * k, -0.38 * k)
+							rUpperPitch = lerp(174, 58, k)
+							rForePitch = lerp(36, 8, k)
+							rHandRoll = lerp(rHandRoll, 84, k)
+							lUpperPitch = lerp(86, -48, k)
+							lUpperRoll = lerp(lUpperRoll, 38, k)
+							lForePitch = lerp(58, 40, k)
 						else
-							local rec = easeOutBack(clamp((cEl - 0.38) / 0.22, 0, 1))
-							torsoY -= 0.78 * (1 - rec)
-							pelvisPitch = lerp(-26, 8 * (1 - rec), rec)
-							torsoPitch = lerp(-38, 12 * (1 - rec), rec)
-							torsoYaw = lerp(34, 0, rec)
-							rUpperPitch = lerp(60, 128 * (1 - rec * 0.6), rec)
-							rForePitch = lerp(10, 46, rec)
+							local rec = springPop(clamp((cEl - 0.38) / 0.19, 0, 1), 1.4)
+							local settle = smoothStep(clamp((cEl - 0.48) / 0.14, 0, 1))
+							torsoY -= 0.86 * (1 - rec)
+							pelvisPitch = lerp(-30, 12 * (1 - settle), rec)
+							torsoPitch = lerp(-42, 18 * (1 - settle), rec)
+							torsoYaw = lerp(42, 0, rec)
+							rUpperPitch = lerp(58, 146 * (1 - settle * 0.55), rec)
+							rForePitch = lerp(8, 38 + settle * 42, rec)
+							lUpperPitch = lerp(-48, 32 * settle, rec)
 						end
 					end
 
@@ -1819,16 +1969,27 @@ return function(Core)
 								Core.fireDualBeams(originPos, (originPos + destPos) * 0.5, destPos, PALETTE.PRIME_CYAN, PALETTE.AURA_WHITE, 0.22, 0.14, true, 0.18)
 							end
 						end
-						local k = easeOutQuad(bEl / 0.14)
-						torsoPitch = lerp(torsoPitch, 22, k)
-						lUpperPitch, rUpperPitch = lerp(lUpperPitch, 158, k), lerp(rUpperPitch, 158, k)
-						lForePitch, rForePitch = lerp(lForePitch, 44, k), lerp(rForePitch, 44, k)
+						poseSnap = 34
+						local k = easeInOutCubic(bEl / 0.14)
+						torsoY += 0.28 * k
+						pelvisPitch = lerp(pelvisPitch, 24, k)
+						torsoPitch = lerp(torsoPitch, 32, k)
+						lThighP, rThighP = lerp(lThighP, -18, k), lerp(rThighP, -10, k)
+						lShinP, rShinP = lerp(lShinP, -56, k), lerp(rShinP, -66, k)
+						lUpperPitch, rUpperPitch = lerp(lUpperPitch, 168, k), lerp(rUpperPitch, 168, k)
+						lUpperRoll, rUpperRoll = lerp(lUpperRoll, 16, k), lerp(rUpperRoll, -16, k)
+						lForePitch, rForePitch = lerp(lForePitch, 42, k), lerp(rForePitch, 42, k)
 					elseif bEl < 0.40 then
-						local k = easeOutBack(clamp((bEl - 0.14) / 0.10, 0, 1))
-						pelvisPitch = lerp(pelvisPitch, -22, k)
-						torsoPitch = lerp(torsoPitch, -36, k)
-						lUpperPitch, rUpperPitch = lerp(lUpperPitch, 26, k), lerp(rUpperPitch, 26, k)
-						lForePitch, rForePitch = lerp(lForePitch, 18, k), lerp(rForePitch, 18, k)
+						poseSnap = 36
+						local k = springPop(clamp((bEl - 0.14) / 0.09, 0, 1), 2.1)
+						local rec = smoothStep(clamp((bEl - 0.28) / 0.12, 0, 1))
+						torsoY -= 0.42 * k * (1 - rec * 0.5)
+						pelvisPitch = lerp(pelvisPitch, -28, k * (1 - rec * 0.45))
+						torsoPitch = lerp(torsoPitch, -44, k * (1 - rec * 0.45))
+						lThighP, rThighP = lerp(lThighP, 48, k), lerp(rThighP, 36, k)
+						lShinP, rShinP = lerp(lShinP, -78, k), lerp(rShinP, -68, k)
+						lUpperPitch, rUpperPitch = lerp(lUpperPitch, 18, k), lerp(rUpperPitch, 18, k)
+						lForePitch, rForePitch = lerp(lForePitch, 14, k), lerp(rForePitch, 14, k)
 						if bz.phase == 1 and bEl >= 0.20 then
 							bz.phase = 2
 							local tChar, tHRP = findNearestTarget(c, hrp.Position, COMBO_RANGE + 3, nil)
@@ -1899,37 +2060,52 @@ return function(Core)
 							end
 						end
 
-						local k = easeOutBack(clamp(localEl * 1.4, 0, 1))
-						if curBeat == 1 or curBeat == 3 then
-							pelvisYaw = lerp(pelvisYaw, -32, k)
-							torsoYaw = lerp(torsoYaw, -48, k)
-							torsoPitch = lerp(torsoPitch, -14, k)
-							lShoulderOff = V(0, 0.04 * k, -0.36 * k)
-							lUpperPitch = lerp(lUpperPitch, 96, k)
-							lForePitch = lerp(lForePitch, 8, k)
-							rUpperPitch = lerp(rUpperPitch, 48, k)
-							rForePitch = lerp(rForePitch, 108, k)
+						poseSnap = 38
+						local k = springPop(clamp(localEl * 1.48, 0, 1), 2.3)
+						if curBeat == 1 then
+							-- Beat 1: Blistering Left Snap Jab
+							pelvisYaw = lerp(pelvisYaw, -36, k)
+							torsoYaw = lerp(torsoYaw, -54, k)
+							torsoPitch = lerp(torsoPitch, -16, k)
+							headRollAdd = -8 * k
+							lShoulderOff = V(0, 0.06 * k, -0.42 * k)
+							lUpperPitch, lForePitch = lerp(lUpperPitch, 98, k), lerp(lForePitch, 4, k)
+							lForeRoll, lHandRoll = lerp(lForeRoll, -42, k), lerp(lHandRoll, -94, k)
+							rUpperPitch, rForePitch = lerp(rUpperPitch, 56, k), lerp(rForePitch, 114, k)
 						elseif curBeat == 2 then
-							pelvisYaw = lerp(pelvisYaw, 34, k)
-							torsoYaw = lerp(torsoYaw, 50, k)
-							torsoPitch = lerp(torsoPitch, -14, k)
-							rShoulderOff = V(0, 0.04 * k, -0.36 * k)
-							rUpperPitch = lerp(rUpperPitch, 96, k)
-							rForePitch = lerp(rForePitch, 8, k)
-							lUpperPitch = lerp(lUpperPitch, 48, k)
-							lForePitch = lerp(lForePitch, 108, k)
+							-- Beat 2: Right Cross Whip
+							pelvisYaw = lerp(pelvisYaw, 38, k)
+							torsoYaw = lerp(torsoYaw, 56, k)
+							torsoPitch = lerp(torsoPitch, -16, k)
+							headRollAdd = 8 * k
+							rShoulderOff = V(0, 0.06 * k, -0.44 * k)
+							rUpperPitch, rForePitch = lerp(rUpperPitch, 98, k), lerp(rForePitch, 4, k)
+							rForeRoll, rHandRoll = lerp(rForeRoll, 46, k), lerp(rHandRoll, 94, k)
+							lUpperPitch, lForePitch = lerp(lUpperPitch, 56, k), lerp(lForePitch, 114, k)
+						elseif curBeat == 3 then
+							-- Beat 3: Spinning Left Hook / Ripping Backfist
+							pelvisYaw = lerp(pelvisYaw, -48, k)
+							torsoYaw = lerp(torsoYaw, -72, k)
+							torsoRoll = lerp(torsoRoll, 22, k)
+							headRollAdd = -12 * k
+							lShoulderOff = V(-0.18 * k, 0.10 * k, -0.34 * k)
+							lUpperPitch, lUpperYaw = lerp(lUpperPitch, 90, k), lerp(lUpperYaw, -74, k)
+							lForePitch, lForeYaw = lerp(lForePitch, 62, k), lerp(lForeYaw, -28, k)
+							rUpperPitch, rForePitch = lerp(rUpperPitch, -28, k), lerp(rForePitch, 54, k)
 						else
-							local slamK = easeOutBack(clamp((bEl - 0.48) / 0.12, 0, 1))
-							torsoY -= 0.76 * slamK
-							pelvisPitch = lerp(pelvisPitch, -24, slamK)
-							torsoPitch = lerp(torsoPitch, -36, slamK)
-							torsoYaw = lerp(torsoYaw, 34, slamK)
-							lThighP, rThighP = lerp(lThighP, 58, slamK), lerp(rThighP, -36, slamK)
-							lShinP, rShinP = lerp(lShinP, -74, slamK), lerp(rShinP, -44, slamK)
-							rShoulderOff = V(0, -0.14 * slamK, -0.34 * slamK)
-							rUpperPitch = lerp(rUpperPitch, 62, slamK)
-							rForePitch = lerp(rForePitch, 10, slamK)
-							lUpperPitch = lerp(lUpperPitch, -42, slamK)
+							-- Beat 4: Ground-Pin Execution + Slight Rip-Up Recovery
+							local slamK = springPop(clamp((bEl - 0.48) / 0.10, 0, 1), 1.9)
+							local recK = smoothStep(clamp((bEl - 0.66) / 0.16, 0, 1))
+							torsoY -= 0.86 * slamK * (1 - recK * 0.72)
+							pelvisPitch = lerp(pelvisPitch, -30, slamK * (1 - recK * 0.6))
+							torsoPitch = lerp(torsoPitch, -42, slamK * (1 - recK * 0.6))
+							torsoYaw = lerp(torsoYaw, 42, slamK * (1 - recK * 0.8))
+							lThighP, rThighP = lerp(lThighP, 64, slamK), lerp(rThighP, -40, slamK)
+							lShinP, rShinP = lerp(lShinP, -80, slamK), lerp(rShinP, -48, slamK)
+							rShoulderOff = V(0, -0.18 * slamK, -0.38 * slamK)
+							rUpperPitch = lerp(rUpperPitch, 58 + recK * 68, slamK)
+							rForePitch = lerp(rForePitch, 8 + recK * 34, slamK)
+							lUpperPitch = lerp(lUpperPitch, -46, slamK)
 							lForePitch = lerp(lForePitch, 44, slamK)
 						end
 					else
@@ -1944,20 +2120,26 @@ return function(Core)
 			if sa.kickPhase then
 				local sEl = (now - sa.startTime) * speedScale
 				if sEl < 0.22 then
-					local k = easeOutBack(clamp(sEl / 0.14, 0, 1))
-					torsoY += 0.16 * k
-					pelvisPitch = lerp(pelvisPitch, 22, k)
-					torsoPitch = lerp(torsoPitch, 12, k)
-					pelvisYaw = lerp(pelvisYaw, -56, k)
-					torsoYaw = lerp(torsoYaw, -42, k)
-					pelvisRoll = lerp(pelvisRoll, 18, k)
-					rThighP = lerp(rThighP, 88, k)
-					rThighY = lerp(rThighY, -24, k)
-					rShinP = lerp(rShinP, -8, k)
-					lThighP = lerp(lThighP, -12, k)
-					lShinP = lerp(lShinP, -22, k)
-					lUpperPitch, rUpperPitch = lerp(lUpperPitch, -26, k), lerp(rUpperPitch, 52, k)
-					lUpperRoll, rUpperRoll = lerp(lUpperRoll, 28, k), lerp(rUpperRoll, -22, k)
+					poseSnap = 34
+					local chamber = easeInQuad(clamp(sEl / 0.06, 0, 1))
+					local k = springPop(clamp((sEl - 0.03) / 0.12, 0, 1), 2.1)
+					torsoY += 0.22 * k
+					pelvisPitch = lerp(pelvisPitch, 26, k)
+					torsoPitch = lerp(torsoPitch, 16, k)
+					pelvisYaw = lerp(pelvisYaw, -64, k)
+					torsoYaw = lerp(torsoYaw, -46, k)
+					pelvisRoll = lerp(pelvisRoll, 24, k)
+					torsoRoll = lerp(torsoRoll, -12, k)
+					headRollAdd = -10 * k
+					rThighP = lerp(rThighP, 96, k)
+					rThighY = lerp(rThighY, -28, k)
+					rThighR = lerp(rThighR, 14, k)
+					rShinP = lerp(rShinP, -78 * chamber * (1 - k) - 4 * k, clamp(chamber + k, 0, 1))
+					rFootP = lerp(rFootP, -22, k)
+					lThighP = lerp(lThighP, -16, k)
+					lShinP = lerp(lShinP, -24, k)
+					lUpperPitch, rUpperPitch = lerp(lUpperPitch, -34, k), lerp(rUpperPitch, 56, k)
+					lUpperRoll, rUpperRoll = lerp(lUpperRoll, 36, k), lerp(rUpperRoll, -26, k)
 
 					if not sa.kickHit1 and sEl >= 0.08 then
 						sa.kickHit1 = true
@@ -1972,21 +2154,27 @@ return function(Core)
 						end
 					end
 				elseif sEl < 0.44 then
-					local k = easeOutBack(clamp((sEl - 0.22) / 0.14, 0, 1))
-					torsoY += 0.22 * k
-					pelvisPitch = lerp(pelvisPitch, 26, k)
-					torsoPitch = lerp(torsoPitch, 14, k)
-					pelvisYaw = lerp(pelvisYaw, 58, k)
-					torsoYaw = lerp(torsoYaw, 44, k)
-					pelvisRoll = lerp(pelvisRoll, -18, k)
-					lThighP = lerp(lThighP, 96, k)
-					lThighY = lerp(lThighY, 22, k)
-					lShinP = lerp(lShinP, -6, k)
-					rThighP = lerp(rThighP, -14, k)
-					rShinP = lerp(rShinP, -20, k)
-					rUpperPitch = lerp(rUpperPitch, -38, k)
-					rForePitch = lerp(rForePitch, 48, k)
-					lUpperPitch = lerp(lUpperPitch, 44, k)
+					poseSnap = 34
+					local k = springPop(clamp((sEl - 0.22) / 0.13, 0, 1), 2.2)
+					torsoY += 0.30 * k
+					pelvisPitch = lerp(pelvisPitch, 32, k)
+					torsoPitch = lerp(torsoPitch, 18, k)
+					pelvisYaw = lerp(pelvisYaw, 68, k)
+					torsoYaw = lerp(torsoYaw, 52, k)
+					pelvisRoll = lerp(pelvisRoll, -24, k)
+					torsoRoll = lerp(torsoRoll, 14, k)
+					headRollAdd = 10 * k
+					lThighP = lerp(lThighP, 106, k)
+					lThighY = lerp(lThighY, 28, k)
+					lThighR = lerp(lThighR, -16, k)
+					lShinP = lerp(lShinP, -4, k)
+					lFootP = lerp(lFootP, -24, k)
+					rThighP = lerp(rThighP, -18, k)
+					rShinP = lerp(rShinP, -24, k)
+					rUpperPitch = lerp(rUpperPitch, -44, k)
+					rUpperRoll = lerp(rUpperRoll, -38, k)
+					rForePitch = lerp(rForePitch, 44, k)
+					lUpperPitch = lerp(lUpperPitch, 50, k)
 
 					if not sa.kickHit2 and sEl >= 0.28 then
 						sa.kickHit2 = true
@@ -2001,18 +2189,22 @@ return function(Core)
 						end
 					end
 				elseif sEl < 0.68 then
-					local w = clamp((sEl - 0.44) / 0.12, 0, 1)
-					local k = easeOutBack(clamp((sEl - 0.50) / 0.14, 0, 1))
-					pelvisYaw = lerp(pelvisYaw, 38 * (1 - k) - 24 * k, w)
-					torsoYaw = lerp(torsoYaw, 52 * (1 - k) - 34 * k, w)
-					torsoPitch = lerp(torsoPitch, -14 * k, w)
-					rShoulderOff = V(0, 0.08 * k, -0.34 * k)
-					rUpperPitch = lerp(rUpperPitch, 102 + camPitch * 0.7, k)
-					rUpperYaw = lerp(rUpperYaw, 18, k)
-					rForePitch = lerp(rForePitch, 6, k)
-					rHandPitch = lerp(rHandPitch, -24, k)
-					lUpperPitch = lerp(lUpperPitch, -28, k)
-					lForePitch = lerp(lForePitch, 54, k)
+					poseSnap = 32
+					local w = easeInOutCubic(clamp((sEl - 0.44) / 0.08, 0, 1))
+					local k = springPop(clamp((sEl - 0.50) / 0.11, 0, 1), 2.3)
+					local rec = smoothStep(clamp((sEl - 0.60) / 0.08, 0, 1))
+					pelvisYaw = lerp(pelvisYaw, 44 * (1 - k) - 30 * k, w)
+					torsoYaw = lerp(torsoYaw, 58 * (1 - k) - 42 * k, w)
+					torsoPitch = lerp(torsoPitch, 10 * (1 - k) - 18 * k, w)
+					rShoulderOff = V(0, 0.10 * k, 0.18 * (1 - k) * w - 0.40 * k * (1 - rec * 0.35))
+					rUpperPitch = lerp(rUpperPitch, 106 + camPitch * 0.72, k)
+					rUpperYaw = lerp(rUpperYaw, 20, k)
+					rForePitch = lerp(rForePitch, 4, k)
+					rForeRoll = lerp(rForeRoll, 32 * k, k)
+					rHandPitch = lerp(rHandPitch, -36, k)
+					lUpperPitch = lerp(lUpperPitch, -34, k)
+					lUpperRoll = lerp(lUpperRoll, 28, k)
+					lForePitch = lerp(lForePitch, 52, k)
 
 					if not sa.launched and sEl >= 0.52 then
 						sa.launched = true
@@ -2117,19 +2309,21 @@ return function(Core)
 			if ja.active then
 				local jEl = (now - ja.startTime) * speedScale
 				if jEl < 0.30 then
-					local k = easeOutQuad(jEl / 0.30)
+					poseSnap = 28
+					local k = easeInOutCubic(jEl / 0.28)
 					local tHRP = ja.targetChar and Core.getTargetRoot(ja.targetChar)
 					if tHRP then snapTurnTowards(hrp, tHRP.Position, inFP) end
 
-					torsoY -= 0.92 * k
-					pelvisPitch = lerp(pelvisPitch, -34, k)
-					torsoPitch = lerp(torsoPitch, -24, k)
-					lThighP, rThighP = lerp(lThighP, 68, k), lerp(rThighP, 62, k)
-					lShinP, rShinP = lerp(lShinP, -104, k), lerp(rShinP, -98, k)
-					lFootP, rFootP = lerp(lFootP, 34, k), lerp(rFootP, 34, k)
-					lUpperPitch, rUpperPitch = lerp(lUpperPitch, -58, k), lerp(rUpperPitch, -58, k)
-					lUpperRoll, rUpperRoll = lerp(lUpperRoll, 28, k), lerp(rUpperRoll, -28, k)
-					lForePitch, rForePitch = lerp(lForePitch, 48, k), lerp(rForePitch, 48, k)
+					torsoY -= 1.06 * k
+					pelvisPitch = lerp(pelvisPitch, -38, k)
+					torsoPitch = lerp(torsoPitch, -30, k)
+					headPitchAdd = -26 * k * (1 - clamp((jEl - 0.14) / 0.14, 0, 1)) + 16 * clamp((jEl - 0.14) / 0.14, 0, 1)
+					lThighP, rThighP = lerp(lThighP, 76, k), lerp(rThighP, 70, k)
+					lShinP, rShinP = lerp(lShinP, -112, k), lerp(rShinP, -104, k)
+					lFootP, rFootP = lerp(lFootP, 36, k), lerp(rFootP, 36, k)
+					lUpperPitch, rUpperPitch = lerp(lUpperPitch, -68, k), lerp(rUpperPitch, -68, k)
+					lUpperRoll, rUpperRoll = lerp(lUpperRoll, 34, k), lerp(rUpperRoll, -34, k)
+					lForePitch, rForePitch = lerp(lForePitch, 54, k), lerp(rForePitch, 54, k)
 
 					if not ja.flashDone and jEl >= 0.14 then
 						ja.flashDone = true
@@ -2159,24 +2353,27 @@ return function(Core)
 						Core.fireDualBeams(originPos, (originPos + destPos) * 0.5 + V(0, 2.0, 0), destPos, PALETTE.PRIME_CYAN, PALETTE.JUDGEMENT_GOLD, 0.34, 0.42, true, 0.28)
 					end
 
+					poseSnap = 38
 					if jEl < 0.50 then
-						local k = easeOutBack(clamp((jEl - 0.30) / 0.10, 0, 1))
-						torsoY += 0.24 * k
-						pelvisPitch = lerp(pelvisPitch, 68, k)
-						torsoPitch = lerp(torsoPitch, 14, k)
+						local k = springPop(clamp((jEl - 0.30) / 0.085, 0, 1), 2.1)
+						torsoY += 0.32 * k
+						pelvisPitch = lerp(pelvisPitch, 78, k)
+						torsoPitch = lerp(torsoPitch, 16, k)
 						pelvisYaw, torsoYaw = 0, 0
-						lThighP, rThighP = lerp(lThighP, 20, k), lerp(rThighP, 24, k)
-						lShinP, rShinP = lerp(lShinP, -4, k), lerp(rShinP, -4, k)
-						lFootP, rFootP = lerp(lFootP, -18, k), lerp(rFootP, -18, k)
-						lUpperPitch, rUpperPitch = lerp(lUpperPitch, -44, k), lerp(rUpperPitch, -44, k)
-						lUpperRoll, rUpperRoll = lerp(lUpperRoll, 42, k), lerp(rUpperRoll, -42, k)
-						lForePitch, rForePitch = lerp(lForePitch, 18, k), lerp(rForePitch, 18, k)
+						lThighP, rThighP = lerp(lThighP, 26, k), lerp(rThighP, 18, k)
+						lShinP, rShinP = lerp(lShinP, -2, k), lerp(rShinP, -4, k)
+						lFootP, rFootP = lerp(lFootP, -26, k), lerp(rFootP, -22, k)
+						lUpperPitch, rUpperPitch = lerp(lUpperPitch, -54, k), lerp(rUpperPitch, -54, k)
+						lUpperRoll, rUpperRoll = lerp(lUpperRoll, 52, k), lerp(rUpperRoll, -52, k)
+						lForePitch, rForePitch = lerp(lForePitch, 12, k), lerp(rForePitch, 12, k)
 					else
-						local rec = easeOutQuad(clamp((jEl - 0.50) / 0.14, 0, 1))
-						pelvisPitch = lerp(68, 0, rec)
-						torsoPitch = lerp(14, -8, rec)
-						lThighP, rThighP = lerp(20, 44, rec), lerp(24, -18, rec)
-						lShinP, rShinP = lerp(-4, -56, rec), lerp(-4, -16, rec)
+						local rec = smoothStep(clamp((jEl - 0.50) / 0.14, 0, 1))
+						torsoY += 0.32 * (1 - rec)
+						pelvisPitch = lerp(78, 0, rec)
+						torsoPitch = lerp(16, -10, rec)
+						lThighP, rThighP = lerp(26, 42, rec), lerp(18, -22, rec)
+						lShinP, rShinP = lerp(-2, -62, rec), lerp(-4, -18, rec)
+						lUpperRoll, rUpperRoll = lerp(52, 22, rec), lerp(-52, -22, rec)
 					end
 
 					if not ja.exploded and jEl >= 0.33 then
@@ -2211,41 +2408,86 @@ return function(Core)
 			end
 
 			-------------------------------------------------------------------
-			-- BUILD FINAL HIERARCHICAL CFRAMES & APPLY TO BUCKETS
+			-- ADAPTIVE EXPONENTIAL POSE SMOOTHING (FLUID TRANSITIONS + CRISP SNAPS)
 			-------------------------------------------------------------------
-			local rootCenterCF = hrp.CFrame * C(0, torsoY, 0)
-			local pelvisBaseCF = rootCenterCF * C(0, MINOS_PELVIS_OFFSET, 0) * angles(pelvisPitch, pelvisYaw, pelvisRoll)
-			local abdomenCF = pelvisBaseCF * C(0, MINOS_ABDOMEN_OFFSET - MINOS_PELVIS_OFFSET, 0) * angles(torsoPitch * 0.45, torsoYaw * 0.45, torsoRoll * 0.45)
-			local chestCF = abdomenCF * C(0, MINOS_CHEST_OFFSET - MINOS_ABDOMEN_OFFSET, 0) * angles(torsoPitch * 0.55, torsoYaw * 0.55, torsoRoll * 0.55)
-			local torsoCF = abdomenCF
+			local headPitchT = camPitch * 0.85 - (pelvisPitch + torsoPitch) * 0.42 + headPitchAdd
+			local headYawT = camYawLocal * 0.78 - (pelvisYaw + torsoYaw) * 0.32
+			local headRollT = -(pelvisRoll + torsoRoll) * 0.35 + headRollAdd
 
-			local headPitch = camPitch * 0.85 - (pelvisPitch + torsoPitch) * 0.42 + breathe * 2.2 * idleWeight
-			local headYaw = camYawLocal * 0.78 - (pelvisYaw + torsoYaw) * 0.32
-			local headCF = chestCF * C(0, 1.06, -0.04) * angles(headPitch, headYaw, -(pelvisRoll + torsoRoll) * 0.35)
+			local anim = STATE.custom.anim
+			local targetPose = {
+				torsoY = torsoY,
+				pelvisPitch = pelvisPitch, pelvisYaw = pelvisYaw, pelvisRoll = pelvisRoll,
+				torsoPitch = torsoPitch, torsoYaw = torsoYaw, torsoRoll = torsoRoll,
+				headPitch = headPitchT, headYaw = headYawT, headRoll = headRollT,
+				lShX = lShoulderOff.X, lShY = lShoulderOff.Y, lShZ = lShoulderOff.Z,
+				rShX = rShoulderOff.X, rShY = rShoulderOff.Y, rShZ = rShoulderOff.Z,
+				lUpperPitch = lUpperPitch, lUpperYaw = lUpperYaw, lUpperRoll = lUpperRoll,
+				lForePitch = lForePitch, lForeYaw = lForeYaw, lForeRoll = lForeRoll,
+				lHandPitch = lHandPitch, lHandYaw = lHandYaw, lHandRoll = lHandRoll,
+				rUpperPitch = rUpperPitch, rUpperYaw = rUpperYaw, rUpperRoll = rUpperRoll,
+				rForePitch = rForePitch, rForeYaw = rForeYaw, rForeRoll = rForeRoll,
+				rHandPitch = rHandPitch, rHandYaw = rHandYaw, rHandRoll = rHandRoll,
+				lThighP = lThighP, lThighY = lThighY, lThighR = lThighR,
+				rThighP = rThighP, rThighY = rThighY, rThighR = rThighR,
+				lShinP = lShinP, rShinP = rShinP,
+				lFootP = lFootP, lFootR = lFootR, rFootP = rFootP, rFootR = rFootR,
+			}
 
-			local shoulderL = chestCF * C(-1.06, 0.24, 0) * C(lShoulderOff)
-			local shoulderR = chestCF * C(1.06, 0.24, 0) * C(rShoulderOff)
-			if STATE.fpArms and cam then
-				shoulderL = cam.CFrame * C(-1.05, -0.78, -0.82) * angles(-camPitch * 0.2, 0, 0) * C(lShoulderOff)
-				shoulderR = cam.CFrame * C(1.02, -0.78, -0.85) * angles(-camPitch * 0.2, 0, 0) * C(rShoulderOff)
+			if not anim then
+				anim = {}
+				for k, v in pairs(targetPose) do anim[k] = v end
+				STATE.custom.anim = anim
+			else
+				local aMain = dampAlpha(poseSnap, dtStep)
+				local aSoft = dampAlpha(math.max(9.5, poseSnap * 0.65), dtStep)
+				for k, v in pairs(targetPose) do
+					local prev = anim[k]
+					if type(prev) ~= "number" or prev ~= prev then
+						anim[k] = v
+					else
+						local alpha = (k == "headPitch" or k == "headYaw" or k == "headRoll" or k == "lHandRoll" or k == "rHandRoll" or k == "lForeRoll" or k == "rForeRoll") and aSoft or aMain
+						anim[k] = prev + (v - prev) * alpha
+					end
+				end
 			end
 
-			local lUpperCF = shoulderL * angles(lUpperPitch, lUpperYaw, lUpperRoll)
-			local lForeCF = lUpperCF * C(0, -MINOS_UPPER_ARM_LEN, 0) * angles(lForePitch, 0, 0)
-			local lHandCF = lForeCF * C(0, -MINOS_FOREARM_LEN, 0) * angles(lHandPitch, lHandYaw, lHandRoll)
+			-------------------------------------------------------------------
+			-- BUILD FINAL HIERARCHICAL CFRAMES & APPLY TO BUCKETS
+			-------------------------------------------------------------------
+			local rootCenterCF = hrp.CFrame * C(0, anim.torsoY, 0)
+			local pelvisBaseCF = rootCenterCF * C(0, MINOS_PELVIS_OFFSET, 0) * angles(anim.pelvisPitch, anim.pelvisYaw, anim.pelvisRoll)
+			local abdomenCF = pelvisBaseCF * C(0, MINOS_ABDOMEN_OFFSET - MINOS_PELVIS_OFFSET, 0) * angles(anim.torsoPitch * 0.45, anim.torsoYaw * 0.45, anim.torsoRoll * 0.45)
+			local chestCF = abdomenCF * C(0, MINOS_CHEST_OFFSET - MINOS_ABDOMEN_OFFSET, 0) * angles(anim.torsoPitch * 0.55, anim.torsoYaw * 0.55, anim.torsoRoll * 0.55)
+			local torsoCF = abdomenCF
 
-			local rUpperCF = shoulderR * angles(rUpperPitch, rUpperYaw, rUpperRoll)
-			local rForeCF = rUpperCF * C(0, -MINOS_UPPER_ARM_LEN, 0) * angles(rForePitch, 0, 0)
-			local rHandCF = rForeCF * C(0, -MINOS_FOREARM_LEN, 0) * angles(rHandPitch, rHandYaw, rHandRoll)
+			local headCF = chestCF * C(0, 1.06, -0.04) * angles(anim.headPitch, anim.headYaw, anim.headRoll)
+
+			local lShVec = V(anim.lShX, anim.lShY, anim.lShZ)
+			local rShVec = V(anim.rShX, anim.rShY, anim.rShZ)
+			local shoulderL = chestCF * C(-1.06, 0.24, 0) * C(lShVec)
+			local shoulderR = chestCF * C(1.06, 0.24, 0) * C(rShVec)
+			if STATE.fpArms and cam then
+				shoulderL = cam.CFrame * C(-1.05, -0.78, -0.82) * angles(-camPitch * 0.2, 0, 0) * C(lShVec)
+				shoulderR = cam.CFrame * C(1.02, -0.78, -0.85) * angles(-camPitch * 0.2, 0, 0) * C(rShVec)
+			end
+
+			local lUpperCF = shoulderL * angles(anim.lUpperPitch, anim.lUpperYaw, anim.lUpperRoll)
+			local lForeCF = lUpperCF * C(0, -MINOS_UPPER_ARM_LEN, 0) * angles(anim.lForePitch, anim.lForeYaw, anim.lForeRoll)
+			local lHandCF = lForeCF * C(0, -MINOS_FOREARM_LEN, 0) * angles(anim.lHandPitch, anim.lHandYaw, anim.lHandRoll)
+
+			local rUpperCF = shoulderR * angles(anim.rUpperPitch, anim.rUpperYaw, anim.rUpperRoll)
+			local rForeCF = rUpperCF * C(0, -MINOS_UPPER_ARM_LEN, 0) * angles(anim.rForePitch, anim.rForeYaw, anim.rForeRoll)
+			local rHandCF = rForeCF * C(0, -MINOS_FOREARM_LEN, 0) * angles(anim.rHandPitch, anim.rHandYaw, anim.rHandRoll)
 
 			local hipL = pelvisBaseCF * C(-0.46, MINOS_HIP_Y, 0)
 			local hipR = pelvisBaseCF * C(0.46, MINOS_HIP_Y, 0)
-			local lThighCF = hipL * angles(lThighP, lThighY, -4)
-			local rThighCF = hipR * angles(rThighP, rThighY, 4)
-			local lShinCF = lThighCF * C(0, -MINOS_THIGH_LEN, 0) * angles(lShinP, 0, 0)
-			local rShinCF = rThighCF * C(0, -MINOS_THIGH_LEN, 0) * angles(rShinP, 0, 0)
-			local lFootCF = lShinCF * C(0, -MINOS_SHIN_LEN, 0) * angles(lFootP, 0, 0)
-			local rFootCF = rShinCF * C(0, -MINOS_SHIN_LEN, 0) * angles(rFootP, 0, 0)
+			local lThighCF = hipL * angles(anim.lThighP, anim.lThighY, anim.lThighR)
+			local rThighCF = hipR * angles(anim.rThighP, anim.rThighY, anim.rThighR)
+			local lShinCF = lThighCF * C(0, -MINOS_THIGH_LEN, 0) * angles(anim.lShinP, 0, 0)
+			local rShinCF = rThighCF * C(0, -MINOS_THIGH_LEN, 0) * angles(anim.rShinP, 0, 0)
+			local lFootCF = lShinCF * C(0, -MINOS_SHIN_LEN, 0) * angles(anim.lFootP, 0, anim.lFootR)
+			local rFootCF = rShinCF * C(0, -MINOS_SHIN_LEN, 0) * angles(anim.rFootP, 0, anim.rFootR)
 
 			local function applyBucket(bucketName, parentMap, hideInFP)
 				local list = STATE.buckets[bucketName]
@@ -2293,7 +2535,7 @@ return function(Core)
 			-------------------------------------------------------------------
 			local haloSpin = t * (flareActive and 3.1 or 1.15)
 			local haloRadius = (p2 and 1.38 or 1.18) + (ja.active and 0.32 or 0) + (beat * 0.05)
-			local haloCenter = headCF * C(0, 0.92 + math.sin(t * 2.4) * 0.06, 0.62) * angles(12 + math.sin(t * 1.5) * 4, 0, math.cos(t * 1.2) * 5)
+			local haloCenter = headCF * C(0, 0.92 + math.sin(t * 2.4) * 0.06, 0.62) * angles(12 + math.sin(t * 1.5) * 4 - anim.torsoPitch * 0.25, 0, math.cos(t * 1.2) * 5 - anim.torsoRoll * 0.45)
 			local haloMap = {}
 			for i = 1, 8 do
 				local a = haloSpin + (i - 1) * (math.pi * 2 / 8)
@@ -2307,7 +2549,7 @@ return function(Core)
 			-------------------------------------------------------------------
 			-- FLOATING SHOULDER ENERGY FINS (FLARE ON ACTION & PHASE II)
 			-------------------------------------------------------------------
-			local finFlare = (flareActive and 0.38 or 0) + STATE.sprintBlend * 0.22 + (ja.active and 0.24 or 0)
+			local finFlare = (flareActive and 0.38 or 0) + STATE.sprintBlend * 0.22 + (ja.active and 0.24 or 0) + (cb.active and 0.14 or 0) + (sa.kickPhase and 0.18 or 0)
 			local finBob = math.sin(t * 3.4) * 0.08
 			local crestMap = {
 				crestL1 = chestCF * C(-1.05 - finFlare, 0.72 + finBob, 0.76) * angles(-18, -22, 24 + finFlare * 26),
