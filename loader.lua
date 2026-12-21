@@ -7,6 +7,7 @@ local HttpService = game:GetService("HttpService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
+local RunService = game:GetService("RunService")
 
 local LocalPlayer = Players.LocalPlayer
 local env = (getgenv and getgenv()) or _G
@@ -1420,6 +1421,339 @@ trackConn(UserInputService.InputBegan:Connect(function(input, gameProcessed)
 end))
 
 -- ============================================================================
+-- OWNER EASTER EGG (estragnoffu / WuzReborn)
+-- Rainbow Highlight + Rainbow "Owner" BillboardGui + SmileOS Toast Alert
+-- ============================================================================
+local OWNER_USERNAMES = {
+	estragnoffu = true,
+	wuzreborn = true,
+}
+local IGNORE_SELF_OWNER = false -- Set true if you don't want the highlight/title on yourself
+
+local activeOwnerVisuals = {}  -- [userId] = { highlight, billboard, titleLabel, subLabel, charConn, player }
+local notifiedOwners = {}      -- [userId] = true (prevents notification spam on respawn)
+local ownerToastObjects = {}   -- tracks active toast header/accent elements for rainbow tint
+
+local function isOwnerPlayer(player)
+	if not player or not player:IsA("Player") then return false end
+	if IGNORE_SELF_OWNER and player == LocalPlayer then return false end
+	return OWNER_USERNAMES[string.lower(player.Name)] == true
+end
+
+local function clearOwnerCharacterVisuals(entry)
+	if not entry then return end
+	if entry.highlight then
+		pcall(function() entry.highlight:Destroy() end)
+		entry.highlight = nil
+	end
+	if entry.billboard then
+		pcall(function() entry.billboard:Destroy() end)
+		entry.billboard = nil
+	end
+	entry.titleLabel = nil
+	entry.subLabel = nil
+end
+
+local function attachOwnerVisuals(player, character)
+	if not terminalAlive or not isOwnerPlayer(player) or not character then return end
+
+	local entry = activeOwnerVisuals[player.UserId]
+	if not entry then
+		entry = { player = player }
+		activeOwnerVisuals[player.UserId] = entry
+	end
+	clearOwnerCharacterVisuals(entry)
+
+	-- Rainbow Highlight around the owner's character
+	local okHl, hl = pcall(function()
+		local h = Instance.new("Highlight")
+		h.Name = "SmileOS_OwnerHighlight"
+		h.Adornee = character
+		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		h.FillTransparency = 0.72
+		h.OutlineTransparency = 0
+		h.FillColor = Color3.fromHSV(0, 0.9, 1)
+		h.OutlineColor = Color3.fromHSV(0, 0.9, 1)
+		h.Parent = character
+		return h
+	end)
+	if okHl and hl then
+		entry.highlight = hl
+	end
+
+	-- Attach rainbow "Owner" BillboardGui above Head (fallback: HumanoidRootPart)
+	task.spawn(function()
+		local targetPart = character:FindFirstChild("Head") or character:WaitForChild("Head", 4)
+		if not targetPart then
+			targetPart = character:FindFirstChild("HumanoidRootPart") or character:WaitForChild("HumanoidRootPart", 4)
+		end
+		if not terminalAlive or not targetPart or not character.Parent then return end
+		if activeOwnerVisuals[player.UserId] ~= entry then return end
+
+		local existingBb = targetPart:FindFirstChild("SmileOS_OwnerTitle")
+		if existingBb then
+			pcall(function() existingBb:Destroy() end)
+		end
+
+		local bb = Instance.new("BillboardGui")
+		bb.Name = "SmileOS_OwnerTitle"
+		bb.Adornee = targetPart
+		bb.Size = UDim2.fromOffset(170, 48)
+		bb.StudsOffset = Vector3.new(0, 2.75, 0)
+		bb.AlwaysOnTop = true
+		bb.LightInfluence = 0
+		bb.MaxDistance = 300
+		bb.Parent = targetPart
+
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Name = "OwnerText"
+		titleLbl.Size = UDim2.new(1, 0, 0, 28)
+		titleLbl.Position = UDim2.fromOffset(0, 0)
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Font = Enum.Font.GothamBold
+		titleLbl.TextSize = 22
+		titleLbl.TextColor3 = Color3.fromHSV(0, 0.95, 1)
+		titleLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+		titleLbl.TextStrokeTransparency = 0
+		titleLbl.Text = "Owner"
+		titleLbl.Parent = bb
+
+		local subLbl = Instance.new("TextLabel")
+		subLbl.Name = "OwnerHandle"
+		subLbl.Size = UDim2.new(1, 0, 0, 16)
+		subLbl.Position = UDim2.fromOffset(0, 26)
+		subLbl.BackgroundTransparency = 1
+		subLbl.Font = Enum.Font.Code
+		subLbl.TextSize = 11
+		subLbl.TextColor3 = SMILE.TextLight
+		subLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+		subLbl.TextStrokeTransparency = 0.2
+		subLbl.Text = "@" .. player.Name
+		subLbl.Parent = bb
+
+		entry.billboard = bb
+		entry.titleLabel = titleLbl
+		entry.subLabel = subLbl
+	end)
+end
+
+local function showOwnerNotification(player)
+	if not terminalAlive or not ScreenGui or not ScreenGui.Parent then return end
+	if notifiedOwners[player.UserId] then return end
+	notifiedOwners[player.UserId] = true
+
+	playSfx("deploy")
+	logLine("EASTER EGG: Wowzerzz you found meahh :OOO (" .. player.Name .. ")", SMILE.AccentGold)
+
+	local TOAST_W, TOAST_H = 310, 74
+	local toast = Instance.new("Frame")
+	toast.Name = "OwnerEasterEggToast"
+	toast.Size = UDim2.fromOffset(TOAST_W, TOAST_H)
+	toast.Position = UDim2.new(1, 20, 0, 18)
+	toast.BackgroundColor3 = SMILE.WinFace
+	toast.BorderSizePixel = 0
+	toast.ClipsDescendants = true
+	toast.Active = true
+	toast.ZIndex = 70
+	toast.Parent = ScreenGui
+	createBevel(toast, false, 2)
+	addOutline(toast, SMILE.BorderOuter, 1)
+
+	local tHeader = Instance.new("Frame")
+	tHeader.Size = UDim2.new(1, -4, 0, 20)
+	tHeader.Position = UDim2.fromOffset(2, 2)
+	tHeader.BackgroundColor3 = SMILE.HeaderTop
+	tHeader.BorderSizePixel = 0
+	tHeader.ZIndex = 71
+	tHeader.Parent = toast
+
+	local tHeaderLbl = Instance.new("TextLabel")
+	tHeaderLbl.Size = UDim2.new(1, -30, 1, 0)
+	tHeaderLbl.Position = UDim2.fromOffset(6, 0)
+	tHeaderLbl.BackgroundTransparency = 1
+	tHeaderLbl.Font = Enum.Font.GothamBold
+	tHeaderLbl.TextSize = 11
+	tHeaderLbl.TextColor3 = SMILE.TextLight
+	tHeaderLbl.TextStrokeTransparency = 0.45
+	tHeaderLbl.TextStrokeColor3 = Color3.new(0, 0, 0)
+	tHeaderLbl.TextXAlignment = Enum.TextXAlignment.Left
+	tHeaderLbl.Text = "SmileOS 2.0  //  OWNER FOUND!"
+	tHeaderLbl.ZIndex = 72
+	tHeaderLbl.Parent = tHeader
+
+	local tClose = Instance.new("TextButton")
+	tClose.Size = UDim2.fromOffset(18, 16)
+	tClose.Position = UDim2.new(1, -20, 0, 2)
+	tClose.BackgroundColor3 = SMILE.BtnFace
+	tClose.BorderSizePixel = 0
+	tClose.Font = Enum.Font.GothamBold
+	tClose.TextSize = 10
+	tClose.TextColor3 = SMILE.TextDark
+	tClose.Text = "X"
+	tClose.AutoButtonColor = false
+	tClose.ZIndex = 72
+	tClose.Parent = tHeader
+	createBevel(tClose, false, 1)
+	addOutline(tClose, SMILE.BorderOuter, 1)
+
+	local tWell = Instance.new("Frame")
+	tWell.Size = UDim2.new(1, -8, 1, -28)
+	tWell.Position = UDim2.fromOffset(4, 24)
+	tWell.BackgroundColor3 = SMILE.InsetDark
+	tWell.BorderSizePixel = 0
+	tWell.ZIndex = 71
+	tWell.Parent = toast
+	createBevel(tWell, true, 1)
+
+	createSmileyIcon(tWell, 24, UDim2.fromOffset(7, 10), SMILE.WinFace, SMILE.AccentRed)
+
+	local tMsg = Instance.new("TextLabel")
+	tMsg.Size = UDim2.new(1, -46, 0, 20)
+	tMsg.Position = UDim2.fromOffset(39, 6)
+	tMsg.BackgroundTransparency = 1
+	tMsg.Font = Enum.Font.GothamBold
+	tMsg.TextSize = 13
+	tMsg.TextColor3 = SMILE.TextLight
+	tMsg.TextXAlignment = Enum.TextXAlignment.Left
+	tMsg.TextTruncate = Enum.TextTruncate.AtEnd
+	tMsg.Text = "Wowzerzz you found meahh :OOO"
+	tMsg.ZIndex = 72
+	tMsg.Parent = tWell
+
+	local tSub = Instance.new("TextLabel")
+	tSub.Size = UDim2.new(1, -46, 0, 14)
+	tSub.Position = UDim2.fromOffset(39, 25)
+	tSub.BackgroundTransparency = 1
+	tSub.Font = Enum.Font.Code
+	tSub.TextSize = 10
+	tSub.TextColor3 = SMILE.AccentGold
+	tSub.TextXAlignment = Enum.TextXAlignment.Left
+	tSub.Text = "OWNER: @" .. player.Name
+	tSub.ZIndex = 72
+	tSub.Parent = tWell
+
+	local toastEntry = { frame = toast, header = tHeader, sub = tSub }
+	table.insert(ownerToastObjects, toastEntry)
+
+	local closed = false
+	local function dismissToast()
+		if closed then return end
+		closed = true
+		for i = #ownerToastObjects, 1, -1 do
+			if ownerToastObjects[i] == toastEntry then
+				table.remove(ownerToastObjects, i)
+				break
+			end
+		end
+		if toast and toast.Parent then
+			local outTw = TweenService:Create(toast, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {
+				Position = UDim2.new(1, 24, 0, 18),
+			})
+			outTw.Completed:Connect(function()
+				if toast and toast.Parent then
+					toast:Destroy()
+				end
+			end)
+			outTw:Play()
+		end
+	end
+
+	tClose.Activated:Connect(dismissToast)
+
+	TweenService:Create(toast, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Position = UDim2.new(1, -(TOAST_W + 14), 0, 18),
+	}):Play()
+
+	task.delay(6.5, dismissToast)
+end
+
+local function registerOwnerPlayer(player)
+	if not terminalAlive or not isOwnerPlayer(player) then return end
+
+	local entry = activeOwnerVisuals[player.UserId]
+	if not entry then
+		entry = { player = player }
+		activeOwnerVisuals[player.UserId] = entry
+	end
+
+	if not entry.charConn then
+		entry.charConn = trackConn(player.CharacterAdded:Connect(function(newChar)
+			if terminalAlive then
+				attachOwnerVisuals(player, newChar)
+			end
+		end))
+	end
+
+	if player.Character then
+		attachOwnerVisuals(player, player.Character)
+	end
+	showOwnerNotification(player)
+end
+
+local function unregisterOwnerPlayer(player)
+	if not player then return end
+	local entry = activeOwnerVisuals[player.UserId]
+	if entry then
+		clearOwnerCharacterVisuals(entry)
+		if entry.charConn then
+			pcall(function() entry.charConn:Disconnect() end)
+			entry.charConn = nil
+		end
+		activeOwnerVisuals[player.UserId] = nil
+	end
+end
+
+local function cleanupOwnerEasterEgg()
+	for userId, entry in pairs(activeOwnerVisuals) do
+		clearOwnerCharacterVisuals(entry)
+		if entry.charConn then
+			pcall(function() entry.charConn:Disconnect() end)
+			entry.charConn = nil
+		end
+		activeOwnerVisuals[userId] = nil
+	end
+	for _, te in ipairs(ownerToastObjects) do
+		if te.frame and te.frame.Parent then
+			pcall(function() te.frame:Destroy() end)
+		end
+	end
+	table.clear(ownerToastObjects)
+end
+
+-- Smooth rainbow color cycle for Owner Highlight, "Owner" title, and active toast
+local rainbowHue = 0
+trackConn(RunService.RenderStepped:Connect(function(dt)
+	if not terminalAlive then return end
+	if next(activeOwnerVisuals) == nil and #ownerToastObjects == 0 then return end
+
+	rainbowHue = (rainbowHue + dt * 0.35) % 1
+	local col = Color3.fromHSV(rainbowHue, 0.90, 1)
+	local fillCol = Color3.fromHSV((rainbowHue + 0.08) % 1, 0.85, 1)
+
+	for _, entry in pairs(activeOwnerVisuals) do
+		if entry.highlight and entry.highlight.Parent then
+			entry.highlight.OutlineColor = col
+			entry.highlight.FillColor = fillCol
+		end
+		if entry.titleLabel and entry.titleLabel.Parent then
+			entry.titleLabel.TextColor3 = col
+		end
+	end
+
+	for _, te in ipairs(ownerToastObjects) do
+		if te.header and te.header.Parent then
+			te.header.BackgroundColor3 = Color3.fromHSV(rainbowHue, 0.78, 0.72)
+		end
+		if te.sub and te.sub.Parent then
+			te.sub.TextColor3 = col
+		end
+	end
+end))
+
+trackConn(Players.PlayerAdded:Connect(registerOwnerPlayer))
+trackConn(Players.PlayerRemoving:Connect(unregisterOwnerPlayer))
+
+-- ============================================================================
 -- REMOTE MODULE FETCHER & LAZY ANTI-GRIEF BRIDGE + CONFIRM DIALOG
 -- ============================================================================
 local activeController = nil
@@ -2295,6 +2629,7 @@ end)
 
 local function fullTerminalCleanup()
 	terminalAlive = false
+	cleanupOwnerEasterEgg()
 	if type(agController) == "table" and type(agController.cleanup) == "function" then
 		pcall(agController.cleanup)
 	end
@@ -2482,4 +2817,9 @@ task.spawn(function()
 	checkF3XStatus(true)
 	logLine("Select a machine and press DEPLOY. [RightShift] hides UI.", SMILE.TextMutedLight)
 	logLine("Anti-Grief Shield is on standby (click LAUNCH SHIELD to load).", SMILE.TextMutedLight)
+
+	-- Scan players already in the server for the owner easter egg
+	for _, plr in ipairs(Players:GetPlayers()) do
+		registerOwnerPlayer(plr)
+	end
 end)
